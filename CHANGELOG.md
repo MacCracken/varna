@@ -82,6 +82,9 @@ return convention.
 - **`scripts/version-bump.sh` left the old version in daimon's registration**: its pattern
   no longer matched `src/daimon.cyr`, and nothing said so. It now matches, and if it ever
   does not, the script fails before it changes anything.
+- **CI: a failed download of the toolchain installer passed as an installed toolchain**, and the
+  next step stopped at `cyrius: not found`. Both workflows piped `curl` into `sh`, and an empty
+  script succeeds. They now download the installer first, with retries, and then run it.
 - **Documentation**: SECURITY.md named JSON functions and a bote dependency varna does not
   have, and the architecture overview's language, script and numeral tables predated 2.6.0.
   The usage guide said the RP overlay removes ɹ, which 2.6.0 ended.
