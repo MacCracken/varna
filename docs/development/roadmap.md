@@ -1,19 +1,19 @@
 # Development Roadmap
 
-> **Current**: 2.6.0 · **Open work only.** Shipped releases are in
+> **Current**: 2.7.0 · **Open work only.** Shipped releases are in
 > [CHANGELOG.md](../../CHANGELOG.md) and the git tags.
 >
 > Releases are listed in their intended order, which is not a commitment to ship
 > in that order. `(P0)`–`(P4)` are priority. A large item lands in small bites,
-> each verified before the next (CLAUDE.md, *Task Sizing*). Reorganized at 2.5.1:
-> the old tiers were renumbered around the serde gap, and `2.5.0 — Coverage Scale`
-> became 2.6.0 because 2.5.0 shipped as a toolchain release.
+> each verified before the next (CLAUDE.md, *Task Sizing*). Renumbered at 2.7.0, which
+> shipped as cyrius 6.7.24 and the repair of filed issues: what was planned as 2.6.1, 2.7.0
+> and 2.8.0+ is now 2.8.0, 2.9.0 and 2.10.0+.
 
 | Release | Theme | Priority |
 |---|---|---|
-| 2.6.1 | Coverage scale, continued: PHOIBLE loading, an allophone environment model, word-level romanization, re-sourcing | P3 |
-| 2.7.0 | Typology and interchange: PHOIBLE export, WALS codes, cross-cutting queries, ISO 639 | P4 |
-| 2.8.0+ | Linguistic depth: prosody, morphology, historical phonology, sign language, Hangul | P4 |
+| 2.8.0 | Coverage scale, continued: PHOIBLE loading, an allophone environment model, word-level romanization, re-sourcing | P3 |
+| 2.9.0 | Typology and interchange: PHOIBLE export, WALS codes, cross-cutting queries, ISO 639 | P4 |
+| 2.10.0+ | Linguistic depth: prosody, morphology, historical phonology, sign language, Hangul | P4 |
 
 ## Data items: the method
 
@@ -31,17 +31,16 @@ custom fonts, so render the page and look rather than trusting extracted text.
 
 ## Carried over (not yet assigned to a release)
 
-- [ ] **Drop `_json_text_ok` once bayan refuses raw control bytes and invalid UTF-8.**
-      RFC 8259 requires both; bayan's parser accepts both, so `_json_parse` scans for
-      them itself, at about 8% of a read. The fix is bayan's, filed there as
-      `docs/development/issues/2026-11-11-json-strings-accept-raw-control-bytes-and-invalid-utf8.md`.
-      After a bayan release refuses them, bump `[deps.bayan]` and delete the scan.
+- [ ] **"Kana" is Hiragana and Katakana together.** ISO 15924's `Kana` is Katakana only,
+      `Hira` Hiragana and `Hrkt` both. Recoding or splitting it changes what
+      `script_by_code("Kana")` answers, so it waits for a decision and a major version
+      ([issue](issues/2026-11-17-japanese-registry-lists-only-kana.md)).
 - [ ] **Osatananda (1997, p. 40)** reportedly gives Lao 33 / 35 / 13 / 52 / 31, closer to
       Enfield's prose than Yanagimura's isolation values. That figure is known only
       from Wikipedia. The dissertation (UMI 9801455) is image-only and was not
       reachable at 2.5.3 or 2.5.4. Read it before preferring it.
 
-## 2.6.1 — Coverage scale, continued (P3)
+## 2.8.0 — Coverage scale, continued (P3)
 
 Left open when 2.6.0 shipped (see its CHANGELOG entry for what did).
 
@@ -79,20 +78,22 @@ Left open when 2.6.0 shipped (see its CHANGELOG entry for what did).
 - [ ] **More ALA-LC tables**: the other Cyrillic languages (ALA-LC has one per
       language) and the Yiddish column of the Hebrew table.
 - [ ] **Provenance for grammar, scripts and lexicons.** The grammar profiles' WALS
-      claims, the scripts' Unicode ranges and dates, and the Swadesh and lexicon
-      data are not linked yet. Most cite nothing; WALS and Unicode would be the
-      first entries.
-- [ ] **Re-source the 38 unsourced inventories**, JIPA Illustrations first, correcting
+      claims, the scripts' attestation dates, and the Swadesh and lexicon data are not
+      linked yet. Most cite nothing; WALS would be the first entry. The scripts' code
+      points are generated from Unicode 18.0.0 since 2.7.0, which `src/script.cyr` says,
+      but a script record has no source links to say it with.
+- [ ] **Re-source the 37 unsourced inventories**, JIPA Illustrations first, correcting
       each to its source as 2.6.0 did for ja es zh. Each may change data.
-- [ ] **A full RP inventory.** The British English overlay adds ɒ and drops the t-flap,
-      but Roach (2004) has long vowels, ɜː and the centring diphthongs ɪə eə ʊə too.
-      An RP alternative of English, as Portuguese has, would carry them.
+- [ ] **A full RP inventory.** The British English overlay adds ɒ and ɜː, removes ɝ and
+      drops the t-flap, but Roach (2004) also has the centring diphthongs ɪə eə ʊə, and
+      writes e and əʊ where the overlay keeps General American's ɛ and oʊ. An RP
+      alternative of English, as Portuguese has, would carry them.
 - [ ] **Data-driven inventories**: load PHOIBLE for 2000+ languages, feature-gated,
       as alternatives through `registry_inventories` (one per PHOIBLE InventoryID).
       It needs 2.5.2's JSON for the JSON form, and a CSV load would take bayan's
       `bayan-csv` profile beside `bayan-json`.
 
-## 2.7.0 — Typology and interchange (P4)
+## 2.9.0 — Typology and interchange (P4)
 
 The verified typological working data behind 2.3.x is in
 [typology-data.md](typology-data.md); read its caveats before extending that work.
@@ -105,7 +106,7 @@ The verified typological working data behind 2.3.x is in
       the combination across grammar, phonology and the registry.
 - [ ] **ISO 639 validation**: a static table of valid codes beyond the 51 in the corpus.
 
-## 2.8.0+ — Linguistic depth (P4)
+## 2.10.0+ — Linguistic depth (P4)
 
 - [ ] Prosody patterns: intonation contours, and rhythm class (stress-, syllable- or
       mora-timed).
@@ -123,15 +124,17 @@ The verified typological working data behind 2.3.x is in
 
 ## Downstream
 
-Consumers checked at 2.5.1, from their manifests in `~/Repos`:
+Consumers checked at 2.7.0, from their manifests in `~/Repos`:
 
-- **shabda** and **shabdakosh** fold `dist/varna.cyr` at varna **2.4.1** (`[deps.varna]`),
-  which meets the old v1.0 criterion "shabda + shabdakosh consuming varna". Moving
-  them to 2.5.x is their own release work.
-- **sankhya** folds varna 2.4.1.
-- From 2.5.2, a consumer that wants JSON folds `dist/varna-json.cyr` instead. shabda,
-  shabdakosh and sankhya already declare the bayan monolith, so they change only the
-  `modules` line. This was simulated with scratch consumers, not run in those repos.
+- **shabda**, **shabdakosh**, **sankhya**, **vansh** and **dhvani** fold `dist/varna.cyr`
+  at varna **2.6.0** (`[deps.varna]`), and **hoosh** takes it as an optional dep. Moving
+  them to 2.7.0 is their own release work, and needs cyrius 6.7.21 or later there.
+- shabdakosh has work of its own when it moves: match its NURSE symbol `ɜ` to varna's `ɝ`
+  in `validate()`, and look at Han words holding punctuation such as `、`, which now
+  counts as Kana as well as Hani.
+- From 2.5.2, a consumer that wants JSON folds `dist/varna-json.cyr` instead, with the
+  bayan monolith or bayan's thin profile, 1.11.2 or later. This was simulated with
+  scratch consumers, not run in those repos.
 - **svara** is a named consumer with no `[deps.varna]` yet. **jnana** is not checked
   out here, so its status was not checked.
 - **vidya** is not a consumer. It would need varna only if it gains speech support for

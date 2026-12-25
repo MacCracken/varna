@@ -3,7 +3,7 @@
 # are in no script, while × and ÷ (Common, with no Script_Extensions) count as Latin. Checks one
 # code point per gap against script_contains_codepoint and exits 1 while any answer is wrong.
 #
-#   cyrius build docs/development/issues/repros/2026-11-17-script-ranges-cover-part-of-each-unicode-script.cyr /tmp/r && /tmp/r; echo "exit=$?"
+#   cyrius build docs/development/issues/archived/repros/2026-11-17-script-ranges-cover-part-of-each-unicode-script.cyr /tmp/r && /tmp/r; echo "exit=$?"
 
 include "dist/varna.cyr"
 

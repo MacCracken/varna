@@ -12,9 +12,9 @@ Thank you for your interest in contributing to Varna.
 
 ## Prerequisites
 
-- Cyrius toolchain (`cyrius`), pinned in `cyrius.cyml` (`cyrius = "6.7.18"`).
+- Cyrius toolchain (`cyrius`), pinned in `cyrius.cyml` (`cyrius = "6.7.24"`).
   Install via `curl -sSf https://raw.githubusercontent.com/MacCracken/cyrius/main/scripts/install.sh | sh`
-- `cyrius deps` to resolve the stdlib snapshot (+ `bote` for `-D MCP`) into `lib/`
+- `cyrius deps` to resolve the stdlib snapshot and bayan's JSON profile into `lib/`
 
 ## Cyrius Commands
 
@@ -63,7 +63,7 @@ Gate optional surfaces behind a `-D` define (`#ifdef NAME` … `#endif`), not a 
 - Doc comments on all public items
 - Tagged enums for public sum types (additive variants)
 - Avoid `@unsafe` blocks
-- No raw `print` — log via `lib/log.cyr` / `lib/sakshi.cyr` (under `-D LOGGING`)
+- No raw `print` — log via `lib/sakshi.cyr` (under `-D LOGGING`)
 - No implicit aborts — check sentinel/`Result` returns from every fallible call
 
 ## Testing
@@ -79,4 +79,4 @@ Gate optional surfaces behind a `-D` define (`#ifdef NAME` … `#endif`), not a 
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under GPL-3.0.
+By contributing, you agree that your contributions will be licensed under GPL-3.0-only.

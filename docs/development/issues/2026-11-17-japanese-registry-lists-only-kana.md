@@ -1,6 +1,14 @@
-# Japanese is registered with Kana only, so a kanji word never suggests Japanese; and "Kana" also holds Hiragana — open
+# varna's "Kana" is Hiragana and Katakana, where ISO 15924's Kana is Katakana only — open
 
-**Status:** 🟡 **OPEN**. Verified 2026-11-17 against varna 2.6.0 (`1c03ff6`), as folded by shabdakosh
+> **2026-12-24, varna 2.7.0:** points 1 and 3 below are fixed. The registry gives Japanese `["Kana",
+> "Hani"]` and Korean `["Hang","Hani"]`, and `tests/invariants.tcyr` holds the registry's scripts and
+> the scripts' language lists to each other, so they cannot drift again. **Point 2 is open.** Cyrius
+> 6.7.24 changes nothing here: it waits for a decision, because either repair changes what the code
+> `"Kana"` means or removes it, and shabdakosh's `shbdk_detect_script` compares against it. That is a
+> breaking change, for a major version. The severity below is point 1's.
+
+**Status:** 🟡 **OPEN** (point 2). Was "Japanese is registered with Kana only, so a kanji word never
+suggests Japanese". Verified 2026-11-17 against varna 2.6.0 (`1c03ff6`), as folded by shabdakosh
 (`[deps.varna] tag = "2.6.0"`). The repro exits 1.
 **Placement:** unpinned.
 **Discovered:** 2026-11-17, by shabdakosh's M3 sweep (shabdakosh 3.1.3). Its language hint lists the
@@ -37,10 +45,10 @@ mismatch.
 ## Reproduction
 
 `repros/2026-11-17-japanese-registry-lists-only-kana.cyr` lists the registry languages written in Hani
-(`lzh zh`) and confirms that script `"Kana"` contains U+3042 あ (HIRAGANA LETTER A). It exits 1 while
-`ja` is not listed with Hani.
+(`lzh zh` on 2.6.0, `lzh zh ja ko` on 2.7.0) and checks whether script `"Kana"` contains U+3042 あ
+(HIRAGANA LETTER A). It exits 1 while it does.
 
-**What a consumer sees:** shabdakosh 3.1.3's detection and hints on varna 2.6.0.
+**What a consumer saw:** shabdakosh 3.1.3's detection and hints on varna 2.6.0.
 
 | Word | Script | Hints |
 |---|---|---|
@@ -49,8 +57,8 @@ mismatch.
 | ひら漢字 (kana + kanji) | Hani (Kana since shabdakosh's fix; see below) | lzh zh (ja since the fix) |
 | ひらがな (hiragana) | Kana | ja |
 
-(々 U+3005 is itself outside varna's Han ranges. That is in
-`2026-11-17-script-ranges-cover-part-of-each-unicode-script.md`.)
+(々 U+3005 was itself outside varna's Han ranges. That was
+[another issue](archived/2026-11-17-script-ranges-cover-part-of-each-unicode-script.md), closed at 2.7.0.)
 
 ## Root cause
 
@@ -59,7 +67,7 @@ lists (`_script_add_lang`) and the registry are maintained separately, and they 
 
 ## Proposed fix
 
-- **Registry:** give `ja` the scripts its orthography uses: `Hani` plus the kana. If the vec is kept to
+- **Registry** (done at 2.7.0): give `ja` the scripts its orthography uses: `Hani` plus the kana. If the vec is kept to
   scripts varna defines, that is `["Hani", "Kana"]` today, or `["Hani", "Hira", "Kana"]` after the
   split below. Decide `ko`'s Han the same way.
 - **Script codes:** either recode varna's combined syllabary as `Hrkt`, the ISO alias for Hiragana +
@@ -70,10 +78,12 @@ lists (`_script_add_lang`) and the registry are maintained separately, and they 
 
   The shared marks (`3099–309C`, `30A0`, `30FB–30FC`) go to both through Script_Extensions. Splitting
   follows the Script property, which the range issue proposes as the source.
-- **One source of truth:** derive the registry's scripts and the script-level language lists from the
+- **One source of truth** (done at 2.7.0, by a test in both directions): derive the registry's scripts and the script-level language lists from the
   same data, so they cannot disagree again.
 
 ## Consumer-side workaround
+
+(Written against 2.6.0, about point 1.)
 
 None that belongs in a consumer. shabdakosh's hints read `registry_info_scripts` only, and patching in
 `ja` there would hard-code varna's data.

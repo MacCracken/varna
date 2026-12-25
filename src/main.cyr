@@ -36,7 +36,7 @@ fn main() {
     alloc_init();
     var en = phoneme_english();
     if (phoneme_has(en, "θ") == 1) {
-        println("varna: English inventory loaded (24C + 12V, has θ)");
+        println("varna: English inventory loaded (24C + 16V, has θ)");
     }
     return 0;
 }

@@ -1,8 +1,9 @@
-# varna 2.6.0: the registry gives Japanese one script, "Kana" (src/registry.cyr:383), so no
-# language-by-script query for Han ever returns "ja" — a kanji word suggests only Chinese —
-# though script_cjk() (Hani) itself lists ja. varna's "Kana" also covers Hiragana (U+3040–309F),
-# where ISO 15924 "Kana" is Katakana only ("Hira" is Hiragana, "Hrkt" both, "Jpan" Japanese).
-# Exits 1 while the ja entry has no Han.
+# varna's "Kana" also covers Hiragana, where ISO 15924 "Kana" is Katakana only ("Hira" is
+# Hiragana, "Hrkt" both, "Jpan" Japanese). Exits 1 while it does.
+#
+# Through varna 2.6.0 the registry also gave Japanese one script, "Kana", so no
+# language-by-script query for Han returned "ja". 2.7.0 lists Hani too; this still
+# prints the languages, and exits 1 if "ja" is ever missing again.
 #
 #   cyrius build docs/development/issues/repros/2026-11-17-japanese-registry-lists-only-kana.cyr /tmp/r && /tmp/r; echo "exit=$?"
 
@@ -37,10 +38,11 @@ fn main(): i64 {
         i = i + 1;
     }
     say(str_cstr(str_builder_build(sb)));
+    if (ja_hani == 0) { say("ja is not listed with Hani"); return 1; }
     if (script_contains_codepoint(script_by_code("Kana"), 0x3042) == 1) {
         say("script \"Kana\" contains U+3042 あ (HIRAGANA LETTER A): ISO 15924 Kana is Katakana only");
+        return 1;
     }
-    if (ja_hani == 0) { say("ja is not listed with Hani"); return 1; }
     return 0;
 }
 

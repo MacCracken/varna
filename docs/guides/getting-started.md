@@ -12,13 +12,13 @@ cyrius test tests                        # run tests/*.tcyr (recursive)
 
 - `src/main.cyr` — entry point. Top-level `var r = main(); syscall(SYS_EXIT, r);`.
 - `tests/` — test suite (`.tcyr` files, auto-discovered by `cyrius test`).
-- `dist/` — the bundles `cyrius distlib` builds for consumers (`varna.cyr`, `varna-core.cyr`, and their `.deps` sidecars).
+- `dist/` — the bundles `cyrius distlib` builds for consumers (`varna.cyr`, `varna-core.cyr`, `varna-json.cyr`, and their `.deps` sidecars).
 
 ## Adding a feature
 
 1. Edit the module it belongs in, or add `src/<name>.cyr` and `include` it from
    `src/main.cyr`. **A new module costs an include line in every test file** that
-   needs it — there is no transitive include — so expect to touch ~19 of them.
+   needs it — there is no transitive include — so expect to touch about 30 of them.
 2. Add a test case to the matching `tests/*.tcyr` (the v1.x Rust oracle was removed at
    2.1.4 — its behaviour now lives in `tests/invariants.tcyr`, `adversarial.tcyr`,
    `integration.tcyr` and `mcp_json.tcyr`).

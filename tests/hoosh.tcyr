@@ -32,7 +32,7 @@ fn main() {
     var r1 = hoosh_answer_from_data(hoosh_examples_for_phoneme("en", "θ", 3));
     assert(r1 != 0, "θ resolved");
     assert_eq(hoosh_response_source(r1), ResponseSource.VarnaData, "source VarnaData");
-    assert(streq(hoosh_response_content(r1), "/θ/ is present in English (24C + 12V inventory)"), "present content");
+    assert(streq(hoosh_response_content(r1), "/θ/ is present in English (24C + 16V inventory)"), "present content");
     assert_eq(hoosh_response_confidence(r1), 1000, "confidence 1.0 (per-mille)");
 
     var r2 = hoosh_answer_from_data(hoosh_examples_for_phoneme("en", "ʀ", 3));
@@ -41,7 +41,7 @@ fn main() {
 
     var r3 = hoosh_answer_from_data(hoosh_compare("en", "ja", ComparisonAspect.Phonology));
     assert(r3 != 0, "comparison resolved");
-    assert(streq(hoosh_response_content(r3), "English has 24C+12V, Japanese has 16C+5V"), "comparison content");
+    assert(streq(hoosh_response_content(r3), "English has 24C+16V, Japanese has 16C+5V"), "comparison content");
 
     assert_eq(hoosh_answer_from_data(hoosh_identify("some text")), 0, "identify needs LLM");
     assert_eq(hoosh_answer_from_data(hoosh_examples_for_phoneme("xx", "a", 1)), 0, "unknown language none");

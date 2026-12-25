@@ -151,8 +151,16 @@ fn _li_new_geo(code, name, sc, glottocode, family, subfamily, genus, endangermen
     return li;
 }
 
+# Another script the language is written in. The first stays its primary script. Returns li.
+fn _li_add_script(li, sc) {
+    vec_push(load64(li + 16), sc);
+    return li;
+}
+
 fn registry_info_code(li) { return load64(li); }
 fn registry_info_name(li) { return load64(li + 8); }
+# Every script the language is written in, its primary script first — vec of ISO 15924
+# codes. Each of those scripts lists the language back (script_languages).
 fn registry_info_scripts(li) { return load64(li + 16); }
 
 # Genealogical classification (2.3.1). Each returns 0 when unclassified.
@@ -380,9 +388,11 @@ fn _registry_build() {
         "Indo-European", "Indo-Iranian", "Indo-Aryan",
         EndangermentLevel.END_SAFE, MacroArea.AREA_EURASIA, 28600, 77200));
     # NOT Altaic. Japonic is a small family, not an isolate: Ryukyuan is its sister branch.
-    vec_push(r, _li_new_geo("ja", "Japanese", "Kana", "nucl1643",
-        "Japonic", "Japanesic", "Japanese",
-        EndangermentLevel.END_SAFE, MacroArea.AREA_EURASIA, 36000, 138000));
+    # Written in kanji with both kana: ISO 15924 has "Jpan", "alias for Han + Hiragana +
+    # Katakana". Kana stays the primary script, as the one Japanese alone uses.
+    vec_push(r, _li_add_script(_li_new_geo("ja", "Japanese", "Kana", "nucl1643",
+          "Japonic", "Japanesic", "Japanese",
+          EndangermentLevel.END_SAFE, MacroArea.AREA_EURASIA, 36000, 138000), "Hani"));
     vec_push(r, _li_new_geo("es", "Spanish", "Latn", "stan1288",
         "Indo-European", "Italic", "Ibero-Romance",
         EndangermentLevel.END_SAFE, MacroArea.AREA_EURASIA, 40400, -3700));
@@ -397,9 +407,10 @@ fn _registry_build() {
         "Indo-European", "Balto-Slavic", "East Slavic",
         EndangermentLevel.END_SAFE, MacroArea.AREA_EURASIA, 55800, 37600));
     # NOT Altaic. Koreanic has Jeju as a sister to mainland Korean.
-    vec_push(r, _li_new_geo("ko", "Korean", "Hang", "kore1280",
-        "Koreanic", "Korean", "Korean",
-        EndangermentLevel.END_SAFE, MacroArea.AREA_EURASIA, 37500, 127500));
+    # Hangul, and hanja beside it: ISO 15924 has "Kore", "alias for Hangul + Han".
+    vec_push(r, _li_add_script(_li_new_geo("ko", "Korean", "Hang", "kore1280",
+          "Koreanic", "Korean", "Korean",
+          EndangermentLevel.END_SAFE, MacroArea.AREA_EURASIA, 37500, 127500), "Hani"));
     # Galician-Portuguese; same genus as es.
     vec_push(r, _li_new_geo("pt", "Portuguese", "Latn", "port1283",
         "Indo-European", "Italic", "Ibero-Romance",

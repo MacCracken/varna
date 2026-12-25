@@ -13,6 +13,69 @@ fn _lang_has(v, target) {
     return 0;
 }
 
+# How many code points a script's ranges hold in all.
+fn _cp_count(s) {
+    var rs = script_unicode_ranges(s);
+    var total = 0;
+    var i = 0;
+    while (i < vec_len(rs)) {
+        var r = vec_get(rs, i);
+        total = total + script_range_hi(r) - script_range_lo(r) + 1;
+        i = i + 1;
+    }
+    return total;
+}
+
+# Wrong answers at the edges of a script's own ranges: both ends of each must be in it,
+# and the code points just outside must not (Unicode's runs never touch each other).
+fn _edge_errors(s) {
+    var rs = script_unicode_ranges(s);
+    var bad = 0;
+    var i = 0;
+    while (i < vec_len(rs)) {
+        var lo = script_range_lo(vec_get(rs, i));
+        var hi = script_range_hi(vec_get(rs, i));
+        if (script_contains_codepoint(s, lo) != 1) { bad = bad + 1; }
+        if (script_contains_codepoint(s, hi) != 1) { bad = bad + 1; }
+        if (script_contains_codepoint(s, lo - 1) != 0) { bad = bad + 1; }
+        if (script_contains_codepoint(s, hi + 1) != 0) { bad = bad + 1; }
+        i = i + 1;
+    }
+    return bad;
+}
+
+# The registered scripts a code point is in, as "Latn Grek ", in script_all_codes order.
+fn _scripts_of(cp) {
+    var sb = str_builder_new();
+    var codes = script_all_codes();
+    var i = 0;
+    while (i < vec_len(codes)) {
+        var code = vec_get(codes, i);
+        if (script_contains_codepoint(script_by_code(code), cp) == 1) {
+            str_builder_add_cstr(sb, code);
+            str_builder_add_cstr(sb, " ");
+        }
+        i = i + 1;
+    }
+    return str_cstr(str_builder_build(sb));
+}
+
+fn _check_cp(cp, want, label) {
+    var got: cstring = _scripts_of(cp);
+    if (streq(got, want) != 1) { println(got); }
+    assert(streq(got, want), label);
+    return 0;
+}
+
+# `code` holds `count` code points in `runs` ranges, and answers right at every edge.
+fn _check_script(code, count, runs) {
+    var s = script_by_code(code);
+    assert_eq(_cp_count(s), count, code);
+    assert_eq(vec_len(script_unicode_ranges(s)), runs, code);
+    assert_eq(_edge_errors(s), 0, code);
+    return 0;
+}
+
 fn main() {
     alloc_init();
 
@@ -113,7 +176,8 @@ fn main() {
     assert(streq(script_code(am), "Ethi"), "Ethiopic code");
     assert_eq(script_contains_codepoint(am, 0x1200), 1, "Ethiopic ha in range");
     assert_eq(script_contains_codepoint(am, 0x2D80), 1, "Ethiopic Extended in range");
-    assert_eq(script_contains_codepoint(am, 0xAB00), 1, "Ethiopic Extended-A in range");
+    assert_eq(script_contains_codepoint(am, 0xAB01), 1, "Ethiopic Extended-A first letter");
+    assert_eq(script_contains_codepoint(am, 0xAB00), 0, "U+AB00 is unassigned");
     assert_eq(_lang_has(script_languages(am), "ti"), 1, "Ethiopic lists Tigrinya");
 
     var he = script_hebrew();
@@ -159,12 +223,13 @@ fn main() {
     assert_eq(vec_len(script_all_codes()), 21, "21 registered scripts (10 + 9 + Glagolitic + Bopomofo)");
 
     test_group("added_at_2_6_0");
-    # Glagolitic for its numerals, Bopomofo for the Zhuyin table; both are Unicode's blocks.
+    # Glagolitic for its numerals, Bopomofo for the Zhuyin table.
     var glag = script_glagolitic();
     assert_eq(script_by_code("Glag"), glag, "Glagolitic via by_code");
     assert_eq(script_status(glag), ScriptStatus.Historical, "Glagolitic is historical");
-    assert(script_contains_codepoint(glag, 0x2C00), "Glagolitic block start");
-    assert(script_contains_codepoint(glag, 0x1E02F), "Glagolitic Supplement end");
+    assert(script_contains_codepoint(glag, 0x2C00), "Glagolitic first letter");
+    assert(script_contains_codepoint(glag, 0x1E02A), "Glagolitic Supplement last letter");
+    assert_eq(script_contains_codepoint(glag, 0x1E02F), 0, "the rest of the block is unassigned");
     var bopo = script_bopomofo();
     assert_eq(script_by_code("Bopo"), bopo, "Bopomofo via by_code");
     assert(streq(script_name(bopo), "Bopomofo"), "Bopomofo name");
@@ -173,7 +238,101 @@ fn main() {
     assert(script_contains_codepoint(bopo, 0x3105), "ㄅ");
     assert(script_contains_codepoint(bopo, 0x31BF), "Bopomofo Extended end");
     assert_eq(script_contains_codepoint(bopo, 0x3130), 0, "U+3130 is Hangul Compatibility Jamo");
-    assert_eq(script_contains_codepoint(bopo, 0x02C7), 0, "the tone marks are Spacing Modifier Letters");
+    # The Zhuyin table reads these: Unicode's Script_Extensions gives them to Bopo.
+    assert(script_contains_codepoint(bopo, 0x02CA), "ˊ, the second tone");
+    assert(script_contains_codepoint(bopo, 0x02C7), "ˇ, the third tone");
+    assert(script_contains_codepoint(bopo, 0x02CB), "ˋ, the fourth tone");
+    assert(script_contains_codepoint(bopo, 0x02D9), "˙, the light tone");
+
+    # ---------------------------------------------------------------
+    test_group("unicode_18_0_0");
+    # Each script's size in Unicode 18.0.0, Script and Script_Extensions together. The
+    # numbers were counted from the two UCD files by a second program, not by
+    # scripts/gen-script-ranges.sh, so a fault in the generator shows here.
+    _check_script("Latn", 1720, 65);
+    _check_script("Arab", 1500, 52);
+    _check_script("Deva", 220, 9);
+    _check_script("Hani", 103660, 41);
+    _check_script("Cyrl", 521, 18);
+    _check_script("Hang", 11775, 21);
+    _check_script("Kana", 763, 24);
+    _check_script("Grek", 533, 45);
+    _check_script("Xsux", 1393, 4);
+    _check_script("Egyp", 5105, 2);
+    _check_script("Thai", 90, 6);
+    _check_script("Beng", 116, 28);
+    _check_script("Taml", 133, 25);
+    _check_script("Ethi", 524, 37);
+    _check_script("Hebr", 138, 10);
+    _check_script("Geor", 178, 13);
+    _check_script("Mymr", 244, 5);
+    _check_script("Khmr", 146, 4);
+    _check_script("Laoo", 83, 11);
+    _check_script("Glag", 144, 16);
+    _check_script("Bopo", 122, 15);
+
+    test_group("unicode_script_answers");
+    # Letters outside their script's main block. All were in no script through 2.6.0.
+    _check_cp(0x1EDF, "Latn ", "ở, Vietnamese");
+    _check_cp(0x0259, "Latn ", "ə, IPA");
+    _check_cp(0xFF21, "Latn ", "fullwidth A");
+    _check_cp(0xFB01, "Latn ", "the fi ligature");
+    _check_cp(0x3005, "Hani ", "々, the iteration mark");
+    _check_cp(0xF900, "Hani ", "a compatibility ideograph");
+    _check_cp(0x2B740, "Hani ", "CJK Extension D");
+    _check_cp(0xFF76, "Kana ", "halfwidth ka");
+    _check_cp(0xFFA1, "Hang ", "halfwidth kiyeok");
+    _check_cp(0x08A0, "Arab ", "Arabic Extended-A");
+    _check_cp(0xA640, "Cyrl ", "Cyrillic Extended-B");
+    _check_cp(0x13460, "Egyp ", "Egyptian Hieroglyphs Extended-A");
+    # In a script's block, and not of the script. All were counted in it through 2.6.0.
+    _check_cp(0x00D7, "", "× is Common");
+    _check_cp(0x00F7, "", "÷ is Common");
+    _check_cp(0x03E2, "", "Ϣ is Coptic, which varna does not register");
+    _check_cp(0x037E, "", "the Greek question mark is Common");
+    _check_cp(0x0E3F, "", "the baht sign is Common");
+    _check_cp(0x0E00, "", "U+0E00 is unassigned");
+    # Shared marks, by Script_Extensions.
+    _check_cp(0x0301, "Latn Cyrl Grek ", "the combining acute");
+    _check_cp(0x3001, "Hani Hang Kana Bopo ", "、, the ideographic comma");
+    _check_cp(0x30FC, "Kana ", "ー, the kana length mark");
+    _check_cp(0x0640, "Arab ", "the tatweel");
+    _check_cp(0x0964, "Deva Beng Taml ", "।, the danda");
+    # Unicode gives these to no script.
+    _check_cp(0x0031, "", "a digit");
+    _check_cp(0x0020, "", "a space");
+
+    test_group("range_order");
+    # Ranges in any order answer alike: a script read from JSON keeps its document's order.
+    var mixed = _script_new("Test", "Test", ScriptType.Alphabet, Direction.LeftToRight, ScriptStatus.Living, 0);
+    assert_eq(script_contains_codepoint(mixed, 0), 0, "no ranges hold nothing");
+    _script_add_range(mixed, 300, 400);
+    _script_add_range(mixed, 100, 200);
+    _script_add_range(mixed, 500, 600);
+    assert(script_contains_codepoint(mixed, 350), "in the first of unordered ranges");
+    assert(script_contains_codepoint(mixed, 150), "in the second");
+    assert(script_contains_codepoint(mixed, 600), "in the third");
+    assert_eq(script_contains_codepoint(mixed, 250), 0, "between two of them");
+    # Overlapping: the last range is inside the first, and the first still answers.
+    var over = _script_new("Test", "Test", ScriptType.Alphabet, Direction.LeftToRight, ScriptStatus.Living, 0);
+    _script_add_range(over, 100, 900);
+    _script_add_range(over, 200, 300);
+    _script_add_range(over, 400, 500);
+    assert(script_contains_codepoint(over, 350), "in the wide range, between the narrow ones");
+    assert(script_contains_codepoint(over, 800), "above the narrow ones");
+    # An inverted range holds nothing and hides nothing.
+    var inv = _script_new("Test", "Test", ScriptType.Alphabet, Direction.LeftToRight, ScriptStatus.Living, 0);
+    _script_add_range(inv, 100, 200);
+    _script_add_range(inv, 900, 300);
+    _script_add_range(inv, 400, 500);
+    assert(script_contains_codepoint(inv, 450), "after an inverted range");
+    assert_eq(script_contains_codepoint(inv, 950), 0, "past an inverted range");
+    # A range put into the vec directly, not through _script_add_range.
+    var pushed = _script_new("Test", "Test", ScriptType.Alphabet, Direction.LeftToRight, ScriptStatus.Living, 0);
+    _script_add_range(pushed, 300, 400);
+    vec_push(script_unicode_ranges(pushed), _range_new(100, 200));
+    assert(script_contains_codepoint(pushed, 150), "in a range pushed directly");
+    assert(script_contains_codepoint(pushed, 350), "and still in the first");
 
     return assert_summary();
 }

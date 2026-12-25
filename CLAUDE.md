@@ -5,14 +5,14 @@
 **Varna** (Sanskrit: वर्ण — letter, character, sound) — Multilingual language engine: phoneme inventories, writing systems, grammar profiles, and lexicon access for 51 languages
 
 - **Type**: Flat Cyrius library (`dist/varna.cyr` bundle) + thin demo entry — no longer a Rust crate; migrated at v2.0 (see [ADR 0001](docs/adr/0001-port-from-rust-to-cyrius.md))
-- **License**: GPL-3.0
-- **Toolchain**: Cyrius, pinned in `cyrius.cyml` (`cyrius = "6.7.18"`)
-- **Version**: SemVer; canonical source is `VERSION` (read by `cyrius.cyml` via `${file:VERSION}`). Current target: **2.6.0**
+- **License**: GPL-3.0-only
+- **Toolchain**: Cyrius, pinned in `cyrius.cyml` (`cyrius = "6.7.24"`)
+- **Version**: SemVer; canonical source is `VERSION` (read by `cyrius.cyml` via `${file:VERSION}`). Current target: **2.7.0**
 - **Rust archive**: none in the tree. The v1.x crate was frozen in `rust-old/` at 2.0.0 and deleted at 2.1.4 ([ADR 0002](docs/adr/0002-remove-the-rust-old-archive.md)); it stays recoverable from git tags `1.0.0`–`2.1.3` (`git show 2.1.3:rust-old/src/...`)
 
 ## Consumers
 
-shabda (G2P), shabdakosh (pronunciation dict), svara (vocal synthesis), sankhya (ancient math systems), jnana (knowledge), vansh (voice assistant, planned), sahifa (document processing, planned)
+shabda (G2P), shabdakosh (pronunciation dict), svara (vocal synthesis), sankhya (ancient math systems), jnana (knowledge), vansh (voice assistant), sahifa (document processing, planned)
 
 ## Toolchain — the Cyrius surface
 
@@ -94,7 +94,7 @@ them against.
 - **Write to buffers, not temporaries** — the bump allocator never frees, so avoid throwaway allocations (`fmt`/`io` into a reused buffer).
 - **Borrow static `str` literals**; allocate via `lib/str.cyr` only when you must (Cyrius has no `Cow`).
 - **`-D` define optional surfaces** — consumers compile only what they pass.
-- **Structured logging on all operations** — `lib/log.cyr` → `lib/sakshi.cyr` for the audit trail (under `-D LOGGING`).
+- **Structured logging on all operations** — through `lib/sakshi.cyr` for the audit trail (under `-D LOGGING`).
 
 ## DO NOT
 - **Do not commit or push** — the user handles all git operations (commit, push, tag)
@@ -115,7 +115,7 @@ Root files (required):
   CONTRIBUTING.md    — fork, branch, cyrius gates, PR workflow
   SECURITY.md        — supported versions, scope, reporting
   CODE_OF_CONDUCT.md — Contributor Covenant
-  LICENSE            — GPL-3.0
+  LICENSE            — GPL-3.0-only
   cyrius.cyml        — package + build + [lib]/[deps] manifest
 
 docs/ (required):

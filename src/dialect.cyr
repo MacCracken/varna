@@ -77,10 +77,18 @@ fn dialect_removes(v, ipa) {
     return 0;
 }
 
+# 1 when `ipa` ends in the length mark ː (U+02D0, the bytes CB 90), else 0.
+fn _ipa_ends_long(ipa) {
+    var n = strlen(ipa);
+    if (n < 2) { return 0; }
+    if (load8(ipa + n - 2) == 0xCB && load8(ipa + n - 1) == 0x90) { return 1; }
+    return 0;
+}
+
 # Apply this variety's overlay to a parent inventory, producing a new inventory
-# (parent phonemes minus removed, plus added as Mid/Central vowels). The result
-# carries no source links (2.6.0): the parent's sources describe the parent, not
-# the overlay.
+# (parent phonemes minus removed, plus added as Mid/Central vowels, which are Long
+# when the symbol ends in ː). The result carries no source links (2.6.0): the
+# parent's sources describe the parent, not the overlay.
 fn dialect_apply(v, parent) {
     var inv = phoneme_builder_with_capacity(load64(v), load64(v + 8), 48);
     store64(inv + 24, phoneme_stress(parent));
@@ -100,7 +108,9 @@ fn dialect_apply(v, parent) {
     while (j < m) {
         var ipa = vec_get(added, j);
         if (phoneme_has(inv, ipa) == 0) {
-            vec_push(dst, phoneme_vowel(ipa, Height.Mid, Backness.Central, 0));
+            var feats = 0;
+            if (_ipa_ends_long(ipa) == 1) { feats = PhonemeFeature.Long; }
+            vec_push(dst, phoneme_vowel_full(ipa, Height.Mid, Backness.Central, 0, feats));
         }
         j = j + 1;
     }
@@ -110,23 +120,26 @@ fn dialect_apply(v, parent) {
 # --- Pre-built varieties -------------------------------------------
 
 var _c_dialect_british_english = 0;
-# British English (Received Pronunciation).
 # British English (RP), an overlay on the General American inventory, checked at 2.6.0
 # against Roach (2004), "British English: Received Pronunciation", JIPA 34(2), the IPA
 # Illustration:
 #   - adds ɒ, the vowel of LOT, in his chart of pure vowels (Figure 1, p. 242);
+#   - has ɜː where General American has the rhotic ɝ (2.7.0): "cur" (p. 243). GA's aɪ, aʊ
+#     and ɔɪ stay, as he has them too (Figure 2, p. 242);
 #   - keeps ɹ. v1.x removed it, but RP's /r/ is a phoneme ("red", p. 240), "usually
 #     realized as a post-alveolar approximant [ɹ]" (p. 241). Non-rhoticity is where
 #     /r/ occurs (only before a vowel), which an inventory cannot say;
 #   - overrides GA's intervocalic flap with plain t: his /t/ is aspirated, glottally
 #     reinforced, or replaced by a glottal stop (pp. 240-241), never a tap.
-# It is not a full RP: Roach's long vowels, ɜː and centring diphthongs are not added
-# (see the roadmap).
+# It is not a full RP: his centring diphthongs ɪə, eə and ʊə are not added, and the
+# parent's ɛ and oʊ stand where he writes e and əʊ (see the roadmap).
 fn dialect_british_english() {
     if (_c_dialect_british_english != 0) { return _c_dialect_british_english; }
     var v = _variety_new("en-GB", "British English (RP)", "en", VarietyKind.NationalStandard);
-    _variety_source(v, "roach2004", "ɒ, the kept ɹ, and no t-flap (pp. 240-242)");
+    _variety_source(v, "roach2004", "ɒ, ɜː, the kept ɹ, and no t-flap (pp. 240-243)");
     _variety_add_added(v, "ɒ");
+    _variety_add_added(v, "ɜː");
+    _variety_add_removed(v, "ɝ");
     _variety_add_override(v, _arule_new("t", "t", Environment.Intervocalic, 1));
     _c_dialect_british_english = v;
     return _c_dialect_british_english;

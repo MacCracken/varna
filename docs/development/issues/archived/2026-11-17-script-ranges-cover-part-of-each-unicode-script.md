@@ -1,6 +1,15 @@
-# Script ranges cover part of each Unicode script: Vietnamese, IPA and fullwidth Latin are in no script, × is Latin — open
+# Script ranges cover part of each Unicode script: Vietnamese, IPA and fullwidth Latin are in no script, × is Latin
 
-**Status:** 🟡 **OPEN**. Verified 2026-11-17 against varna 2.6.0 (`1c03ff6`), as folded by shabdakosh
+> **RESOLVED — varna 2.7.0 (2026-12-24).** As proposed: `scripts/gen-script-ranges.sh` writes every
+> script's ranges into `src/script.cyr` from Unicode's `Scripts.txt` and `ScriptExtensions.txt`, a code
+> point belonging where either lists it, and unassigned ones nowhere. The data is Unicode **18.0.0**, the
+> version of cyrius 6.7.24's `lib/unicode`: 451 ranges where there were 51. `script_contains_codepoint`
+> searches them by halves. The repro exits 0. See CHANGELOG [2.7.0].
+>
+> Punctuation that Script_Extensions gives to several scripts now counts for each of them: `、` (U+3001)
+> is in Hani, Kana, Hang and Bopo. A consumer that votes on a word's code points sees that.
+
+**Status:** ✅ **RESOLVED** in varna 2.7.0 (2026-12-24). Was 🟡 **OPEN**. Verified 2026-11-17 against varna 2.6.0 (`1c03ff6`), as folded by shabdakosh
 (`[deps.varna] tag = "2.6.0"`), and compared with Unicode 17.0.0 `Scripts.txt` (2025-07-24) and
 `ScriptExtensions.txt` (2025-08-01). The repro exits 1.
 **Placement:** unpinned.
@@ -14,7 +23,7 @@ Vietnamese letters counted in no script.
 - A word whose letters are split between covered and missing ranges is judged on the covered ones
   only.
 - Two Common symbols count as Latin, so `×` detects as Latin, with 28 language hints.
-**Affects:** varna 2.6.0, the `_script_add_range` calls in `src/script.cyr` (52 ranges over 21 scripts).
+**Affects:** varna 2.6.0, the `_script_add_range` calls in `src/script.cyr` (51 ranges over 21 scripts).
 The Latin one is `script_latin`, at `src/script.cyr:91`.
 
 ## Summary

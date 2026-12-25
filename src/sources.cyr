@@ -115,6 +115,8 @@ fn _bibliography() {
     vec_push(b, _source_new("gabbard2010", "Gabbard, Kevin M.", 2010,
         "A Phonological Analysis of Somali and the Guttural Consonants", "BA honors thesis, The Ohio State University",
         0, 0, "http://hdl.handle.net/1811/46639"));
+    vec_push(b, _source_new("hillenbrand2003", "Hillenbrand, James M.", 2003, "American English: Southern Michigan",
+        "Journal of the International Phonetic Association 33(1)", "121-126", "10.1017/s0025100303001221", 0));
     vec_push(b, _source_new("kimper2019", "Kimper, Wendell; Bennett, Wm. G.; Green, Christopher R.; Yu, Kristine", 2019,
         "Acoustic correlates of harmony classes in Somali",
         "In Emily Clem, Peter Jenks & Hannah Sande (eds.), Theory and description in African Linguistics: Selected papers from the 47th Annual Conference on African Linguistics. Berlin: Language Science Press",  #skip-lint

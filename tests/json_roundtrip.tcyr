@@ -223,7 +223,10 @@ fn test_text_inventory() {
     var en = _inv_text(registry_phonemes("en"));
     assert(_starts_with(en, "{\"language_code\":\"en\",\"language_name\":\""), "inventory opens with code, name");
     assert(_contains(en, "\",\"phonemes\":[{\"ipa\":"), "then phonemes");
-    assert(_ends_with(en, "],\"tones\":null,\"stress\":\"Free\"}"), "then tones null, stress last");
+    assert(_contains(en, "],\"tones\":null,\"stress\":\"Free\",\"sources\":[{\"key\":\"hillenbrand2003\",\"covers\":"), "then tones null, stress, and its source");  #skip-lint
+    # v1.x's four fields and no more, for an inventory that cites nothing.
+    var fi = _inv_text(registry_phonemes("fi"));
+    assert(_ends_with(fi, "],\"tones\":null,\"stress\":\"Fixed\"}"), "tones null, stress last");
     var zh = _inv_text(registry_phonemes("zh"));
     assert(_contains(zh, "\"tones\":[\""), "zh tones are strings");
     return 0;
@@ -298,7 +301,7 @@ fn test_enum_names() {
         i = i + 1;
     }
     var bit = 1;
-    while (bit <= PhonemeFeature.RetractedTongueRoot) {
+    while (bit <= PhonemeFeature.Rhotacized) {
         var sb6 = str_builder_new();
         PhonemeFeature_to_json(bit, sb6);
         var t6, x6 = PhonemeFeature_from_json_str(str_cstr(str_builder_build(sb6)));
@@ -1008,6 +1011,8 @@ fn _tt_text(tt) {
 
 # script_latin() as v1.x's serde wrote it: worked out by hand from the v1.x latin()
 # source, not produced by this writer. So it pins the format and not just self-consistency.
+# Through 2.6.0 varna wrote the same bytes. 2.7.0 changed Latin's ranges and languages, so
+# the test compares the document with a script built by hand to v1.x's data.
 var _V1X_LATIN = "{\"code\":\"Latn\",\"name\":\"Latin\",\"script_type\":\"Alphabet\",\"direction\":\"LeftToRight\",\"status\":\"Living\",\"attestation\":null,\"unicode_ranges\":[[65,90],[97,122],[192,255],[256,591]],\"languages\":[\"en\",\"fr\",\"es\",\"de\",\"pt\",\"it\"]}";  #skip-lint
 
 fn test_serde_script_all() {
@@ -1043,15 +1048,46 @@ fn test_serde_script_attestation() {
     return 0;
 }
 
+# v1.x's latin(), field for field.
+fn _v1x_latin() {
+    var s = _script_new("Latn", "Latin", ScriptType.Alphabet, Direction.LeftToRight, ScriptStatus.Living, 0);
+    _script_add_range(s, 65, 90);
+    _script_add_range(s, 97, 122);
+    _script_add_range(s, 192, 255);
+    _script_add_range(s, 256, 591);
+    _script_add_lang(s, "en");
+    _script_add_lang(s, "fr");
+    _script_add_lang(s, "es");
+    _script_add_lang(s, "de");
+    _script_add_lang(s, "pt");
+    _script_add_lang(s, "it");
+    return s;
+}
+
 fn test_script_text() {
-    assert(streq(_script_text(script_latin()), _V1X_LATIN), "latin is byte for byte what v1.x wrote");
-    assert(_script_eq(script_latin(), script_from_json(_V1X_LATIN)), "and that document decodes to latin");
+    var v1x = _v1x_latin();
+    assert(streq(_script_text(v1x), _V1X_LATIN), "v1.x's latin is byte for byte what v1.x wrote");
+    assert(_script_eq(v1x, script_from_json(_V1X_LATIN)), "and that document decodes to it");
+    # A document answers from its own ranges, not from varna's.
+    var doc = script_from_json(_V1X_LATIN);
+    assert_eq(script_contains_codepoint(doc, 0x1EDF), 0, "v1.x's Latin has no ở");
+    assert_eq(script_contains_codepoint(doc, 591), 1, "and ends at U+024F");
+    # What varna writes now opens the same way and has its own ranges.
+    var now = _script_text(script_latin());
+    assert(_contains(now, "{\"code\":\"Latn\",\"name\":\"Latin\",\"script_type\":\"Alphabet\",\"direction\":\"LeftToRight\",\"status\":\"Living\",\"attestation\":null,\"unicode_ranges\":[[65,90],[97,122],[170,170],"), "latin's own text");  #skip-lint
+    assert(_contains(now, ",[65313,65338],[65345,65370],"), "with the fullwidth letters");
+
+    # Ranges in a document may stand in any order.
+    var back_to_front = script_from_json(_with(_V1X_LATIN, "[[65,90],[97,122],[192,255],[256,591]]", "[[256,591],[192,255],[97,122],[65,90]]"));  #skip-lint
+    assert_eq(script_contains_codepoint(back_to_front, 65), 1, "the first letter, in the last range");
+    assert_eq(script_contains_codepoint(back_to_front, 300), 1, "one in the first range");
+    assert_eq(script_contains_codepoint(back_to_front, 91), 0, "and none between them");
 
     # `attestation` is an Option: absent reads as None, as serde reads it.
     var absent = _with(_V1X_LATIN, "\"attestation\":null,", "");
-    assert(_script_eq(script_latin(), script_from_json(absent)), "an absent Option is None");
+    assert(_script_eq(v1x, script_from_json(absent)), "an absent Option is None");
     var extra = _with(_V1X_LATIN, "\"code\"", "\"later_field\":[1,{\"a\":2}],\"code\"");
-    assert(_script_eq(script_latin(), script_from_json(extra)), "unknown keys are ignored");
+    assert(_script_eq(v1x, script_from_json(extra)), "unknown keys are ignored");
 
     var t = _script_new("Xq\"z", "a\\b", ScriptType.Mixed, Direction.Bidirectional, ScriptStatus.Historical, "c. \"300\" BCE");
     var text = _script_text(t);
@@ -1829,13 +1865,13 @@ fn test_serde_language_variety() {
     # By hand from v1.x's british_english().
     var v1x = "{\"code\":\"en-GB\",\"name\":\"British English (RP)\",\"parent\":\"en\",\"kind\":\"NationalStandard\",\"added_phonemes\":[\"ɒ\"],\"removed_phonemes\":[\"ɹ\"],\"allophone_overrides\":[{\"phoneme\":\"t\",\"allophone\":\"t\",\"environment\":\"Intervocalic\",\"obligatory\":true}]}";  #skip-lint
     var rp = dialect_british_english();
-    # v1.x's document still decodes; 2.6.0's RP no longer writes it (ɹ is kept, and the
-    # overlay cites Roach 2004).
+    # v1.x's document still decodes. RP no longer writes it: 2.6.0 kept ɹ and cited Roach
+    # (2004), and 2.7.0 gave it ɜː in place of ɝ.
     var old = language_variety_from_json(v1x);
     assert(old != 0, "serde_language_variety: a v1.x document decodes");
     if (old != 0) { assert_eq(dialect_removes(old, "ɹ"), 1, "as v1.x wrote it"); }
-    var now = "{\"code\":\"en-GB\",\"name\":\"British English (RP)\",\"parent\":\"en\",\"kind\":\"NationalStandard\",\"added_phonemes\":[\"ɒ\"],\"removed_phonemes\":[],\"allophone_overrides\":[{\"phoneme\":\"t\",\"allophone\":\"t\",\"environment\":\"Intervocalic\",\"obligatory\":true}],\"sources\":[{\"key\":\"roach2004\",\"covers\":\"ɒ, the kept ɹ, and no t-flap (pp. 240-242)\"}]}";  #skip-lint
-    assert(streq(_text_of(&language_variety_to_json, rp), now), "serde_language_variety: 2.6.0's text");
+    var now = "{\"code\":\"en-GB\",\"name\":\"British English (RP)\",\"parent\":\"en\",\"kind\":\"NationalStandard\",\"added_phonemes\":[\"ɒ\",\"ɜː\"],\"removed_phonemes\":[\"ɝ\"],\"allophone_overrides\":[{\"phoneme\":\"t\",\"allophone\":\"t\",\"environment\":\"Intervocalic\",\"obligatory\":true}],\"sources\":[{\"key\":\"roach2004\",\"covers\":\"ɒ, ɜː, the kept ɹ, and no t-flap (pp. 240-243)\"}]}";  #skip-lint
+    assert(streq(_text_of(&language_variety_to_json, rp), now), "serde_language_variety: the text it writes now");
     assert(_variety_eq(rp, language_variety_from_json(now)), "serde_language_variety: round trip");
 
     # A class environment inside a variety's overrides.
@@ -2087,6 +2123,22 @@ fn test_hostile_decoders() {
     assert_eq(_accepted_spliced("\"z\tz\":1,"), 0, "a raw tab in a string");
     assert_eq(_accepted_spliced("\"z\x01z\":1,"), 0, "a raw control byte in a string");
     assert_eq(_accepted_spliced("\"z\xFFz\":1,"), 0, "an invalid UTF-8 byte in a string");
+    assert_eq(_accepted_spliced("\"a\":\"z\nz\","), 0, "a raw newline in a value");
+    # RFC 3629: no overlong form, no surrogate, nothing past U+10FFFF, no cut sequence.
+    assert_eq(_accepted_spliced("\"a\":\"\xC0\x80\","), 0, "an overlong NUL");
+    assert_eq(_accepted_spliced("\"a\":\"\xE0\x9F\xBF\","), 0, "an overlong U+07FF");
+    assert_eq(_accepted_spliced("\"a\":\"\xED\xA0\x80\","), 0, "a surrogate");
+    assert_eq(_accepted_spliced("\"a\":\"\xF4\x90\x80\x80\","), 0, "U+110000");
+    assert_eq(_accepted_spliced("\"a\":\"\xE2\x82\","), 0, "a sequence the quote cuts short");
+    assert_eq(_accepted_spliced("\"a\":\"\x80\","), 0, "a continuation byte alone");
+    assert_eq(_accepted_spliced("\xC3\xA9\"a\":1,"), 0, "a letter outside a string");
+    # The code points at those edges are legal.
+    assert_eq(_accepted_spliced("\"a\":\"\xC2\x80\xE0\xA0\x80\xED\x9F\xBF\xEE\x80\x80\","), n, "U+0080 U+0800 U+D7FF U+E000");  #skip-lint
+    assert_eq(_accepted_spliced("\"a\":\"\xF0\x90\x80\x80\xF4\x8F\xBF\xBF\","), n, "U+10000 U+10FFFF");
+
+    # 2^64 - 1 is a number serde reads, and no field here is that wide: as an unknown
+    # key's value it is ignored. (bayan before 1.11.2 refused the document.)
+    assert_eq(_accepted_spliced("\"a\":18446744073709551615,"), n, "2^64 - 1 under an unknown key");
 
     # An escaped quote does not end a string, and an escaped backslash does not hide the
     # quote after it. Getting either wrong inverts what counts as inside a string, so
@@ -2282,7 +2334,7 @@ fn test_wire_names() {
     assert(streq(_wire_names(&NumeralSystemKind_to_json, 2, 0), "Decimal Alphabetic Other"), "NumeralSystemKind");  #skip-lint
     assert(streq(_wire_names(&LetterRole_to_json, 2, 0), "ROLE_LETTER ROLE_ALLOGRAPH ROLE_NUMERAL_SIGN"), "LetterRole");  #skip-lint
     assert(streq(_wire_names(&Airstream_to_json, 3, 0), "Pulmonic Ejective Implosive Click"), "Airstream");  #skip-lint
-    assert(streq(_wire_names(&PhonemeFeature_to_json, 15, 1), "Aspirated Breathy Palatalized Labialized Pharyngealized Tense Devoiced Prenasalized Long Raised Lateral Nasalized Syllabic ExtraShort AdvancedTongueRoot RetractedTongueRoot"), "PhonemeFeature");  #skip-lint
+    assert(streq(_wire_names(&PhonemeFeature_to_json, 16, 1), "Aspirated Breathy Palatalized Labialized Pharyngealized Tense Devoiced Prenasalized Long Raised Lateral Nasalized Syllabic ExtraShort AdvancedTongueRoot RetractedTongueRoot Rhotacized"), "PhonemeFeature");  #skip-lint
     assert(streq(_wire_names(&Manner_to_json, 8, 0), "Plosive Nasal Trill TapFlap Fricative LateralFricative Approximant LateralApproximant Affricate"), "Manner");  #skip-lint
     assert(streq(_wire_names(&Place_to_json, 11, 0), "Bilabial Labiodental Dental Alveolar Postalveolar Retroflex Palatal Velar Uvular Pharyngeal Glottal LabialVelar"), "Place");  #skip-lint
     assert(streq(_wire_names(&Height_to_json, 6, 0), "Close NearClose CloseMid Mid OpenMid NearOpen Open"), "Height");  #skip-lint

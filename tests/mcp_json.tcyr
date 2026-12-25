@@ -229,7 +229,7 @@ fn main() {
     assert(decoded != 0, "the payload decodes");
     if (decoded != 0) {
         assert_eq(phoneme_consonant_count(decoded), 24, "every consonant is in it");
-        assert_eq(phoneme_vowel_count(decoded), 12, "every vowel is in it");
+        assert_eq(phoneme_vowel_count(decoded), 16, "every vowel is in it");
     }
 
     var dp = map_new();

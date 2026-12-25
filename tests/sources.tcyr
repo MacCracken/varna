@@ -79,7 +79,7 @@ fn main() {
     alloc_init();
     test_group("bibliography");
     var keys = source_all_keys();
-    assert_eq(vec_len(keys), 53, "53 works");
+    assert_eq(vec_len(keys), 54, "54 works");
     var bad = 0;
     var i = 0;
     while (i < vec_len(keys)) {
@@ -117,6 +117,13 @@ fn main() {
     assert(streq(source_pages(lz), "109-112"), "pages");
     assert(streq(source_doi(lz), "10.1017/s0025100303001208"), "DOI");
     assert_eq(source_url(lz), 0, "a DOI'd work needs no URL");
+    var hb = source_by_key("hillenbrand2003");
+    assert(streq(source_authors(hb), "Hillenbrand, James M."), "Hillenbrand's record (Crossref)");
+    assert_eq(source_year(hb), 2003, "2003");
+    assert(streq(source_title(hb), "American English: Southern Michigan"), "title");
+    assert(streq(source_venue(hb), "Journal of the International Phonetic Association 33(1)"), "venue");
+    assert(streq(source_pages(hb), "121-126"), "pages");
+    assert(streq(source_doi(hb), "10.1017/s0025100303001221"), "DOI");
     # Corrected at 2.6.0 from their primary pages: an undated manuscript, a supplement,
     # a given name.
     var ed = source_by_key("edmondson_nd");
@@ -149,10 +156,11 @@ fn main() {
     }
     assert_eq(unresolved, 0, "every link names a work in the bibliography");
     assert_eq(empty_covers, 0, "every link says what it covers");
-    assert_eq(sourced, 13, "13 of 51 default inventories cite a source");
+    assert_eq(sourced, 14, "14 of 51 default inventories cite a source");
 
     test_group("which_inventories");
     var with = vec_new();
+    vec_push(with, "en");
     vec_push(with, "zh");
     vec_push(with, "ja");
     vec_push(with, "es");
@@ -170,8 +178,7 @@ fn main() {
         assert_eq(inventory_is_sourced(registry_phonemes(vec_get(with, i))), 1, vec_get(with, i));
         i = i + 1;
     }
-    assert_eq(inventory_is_sourced(phoneme_english()), 0, "English cites nothing");
-    assert_eq(_links(phoneme_finnish()), 0, "nor does Finnish");
+    assert_eq(_links(phoneme_finnish()), 0, "Finnish cites nothing");
 
     test_group("links_pinned");
     var th = phoneme_thai();
@@ -180,6 +187,8 @@ fn main() {
     assert(streq(_link_key(th, 1), "teeranon2007"), "and the tones");
     assert(streq(_link_covers(th, 1), "tones"), "teeranon2007 covers the tones");
     assert_eq(_links(phoneme_somali()), 4, "Somali: four works");
+    assert_eq(_links(phoneme_english()), 1, "English: one work");
+    assert(streq(_link_key(phoneme_english(), 0), "hillenbrand2003"), "the southern Michigan Illustration");
     assert(streq(_link_key(phoneme_lao(), 1), "yanagimura2011"), "Lao's tone values");
     assert(streq(_link_covers(phoneme_classical_arabic(), 0), "the pharyngealized lateral lˤ"), "Arabic: one phoneme");
 

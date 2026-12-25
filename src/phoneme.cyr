@@ -92,6 +92,8 @@ enum PhonemeFeature {
     # is a contradiction, and the JSON reader refuses it.
     AdvancedTongueRoot = 16384;   # ̘  — [+ATR]
     RetractedTongueRoot = 32768;  # ̙  — [−ATR]
+    # --- added at 2.7.0 ----------------------------------------------------
+    Rhotacized = 65536;   # ˞  — r-coloured vowel (English /ɝ/)
 }
 
 #derive(Serialize)
@@ -250,16 +252,16 @@ fn phoneme_is_breathy(p) {
 # [0]=code [8]=name [16]=phonemes [24]=stress [32]=tones [40]=source links (2.6.0)
 # [48]=inventory id [56]=variety (cstr|0) (2.6.0)
 
-# `cap` is accepted for source compatibility with the v1.x Rust builder and is
-# currently ignored: lib/vec.cyr exposes no capacity-taking constructor, so the
-# backing vec always starts at its default size and grows. Kept in the signature
-# rather than dropped because the bundle is a published consumer API; it becomes
-# load-bearing the moment the stdlib grows `vec_new_with_capacity`.
+# `cap` is the number of phonemes to make room for, a hint and not a limit: past it the
+# vec grows as any other does. vec_with_capacity (cyrius 6.7.21) answers 0 for a count
+# below 0 or past its own maximum, and the builder then starts from an empty vec.
 fn phoneme_builder_with_capacity(code, name, cap) {
+    var phonemes = vec_with_capacity(cap);
+    if (phonemes == 0) { phonemes = vec_new(); }
     var inv = alloc(64);
     store64(inv, code);
     store64(inv + 8, name);
-    store64(inv + 16, vec_new());
+    store64(inv + 16, phonemes);
     store64(inv + 24, StressPattern.Free);
     store64(inv + 32, 0);
     store64(inv + 40, vec_new());
@@ -475,11 +477,29 @@ fn phoneme_has(inv, ipa) {
 # sees. Use `phoneme_clone` first if you need a mutable copy.
 
 var _c_phoneme_english = 0;
-# English (General American): 24 consonants + 12 vowels. Stress: free.
+# English (General American): 24 consonants + 16 vowels. Stress: free.
+#
+# Checked at 2.7.0 against Hillenbrand (2003), "American English: Southern Michigan",
+# JIPA 33(1), the IPA Illustration of one General American variety:
+#   - the 24 consonants are his (p. 122), and so are the vowel contrasts, among them
+#     /ɑ/ (cot) against /ɔ/ (caught), which many American speakers have merged;
+#   - his diphthongs are aɪ, ɔɪ and aʊ, absent here through 2.6.0, and so was his /ɚ/;
+#   - varna writes iː eɪ ɑː ɔː oʊ uː for his i e ɑ ɔ o u. He notes that /e/ and /o/ tend
+#     to be diphthongized (p. 124); the length marks are varna's.
+# He writes one rhotic vowel, /ɚ/, stressed ("first") or not ("stronger", p. 125), so it
+# is one phoneme here. varna writes it ɝ, the letter for the stressed vowel: Unicode
+# describes ɚ as "rhotacized schwa" and ɝ as "rhotacized lower-mid central vowel", and
+# the study his formant figures come from, Hillenbrand, Getty, Clark & Wheeler (1995),
+# has ɝ in its abstract. Only that abstract was read, so the study is not linked.
+#
+# A diphthong's height and backness are those of its first part, so aɪ and aʊ differ only
+# in their symbols. ɝ and ʌ differ in PhonemeFeature.Rhotacized, and no distinctive
+# feature (src/features.cyr) records it.
 fn phoneme_english() {
     if (_c_phoneme_english != 0) { return _c_phoneme_english; }
-    var b = phoneme_builder_with_capacity("en", "English", 36);
+    var b = phoneme_builder_with_capacity("en", "English", 40);
     phoneme_builder_stress(b, StressPattern.Free);
+    phoneme_builder_source(b, "hillenbrand2003", "consonants, vowel contrasts and diphthongs, his ɚ written ɝ");
     # Plosives
     phoneme_builder_consonant(b, "p", Manner.Plosive, Place.Bilabial, 0);
     phoneme_builder_consonant(b, "b", Manner.Plosive, Place.Bilabial, 1);
@@ -523,6 +543,11 @@ fn phoneme_english() {
     phoneme_builder_vowel_full(b, "uː", Height.Close, Backness.Back, 1, PhonemeFeature.Long);
     phoneme_builder_vowel(b, "ʌ", Height.OpenMid, Backness.Central, 0);
     phoneme_builder_vowel(b, "ə", Height.Mid, Backness.Central, 0);
+    phoneme_builder_vowel_full(b, "ɝ", Height.OpenMid, Backness.Central, 0, PhonemeFeature.Rhotacized);
+    # Closing diphthongs, beside eɪ and oʊ above
+    phoneme_builder_vowel(b, "aɪ", Height.Open, Backness.Central, 0);
+    phoneme_builder_vowel(b, "aʊ", Height.Open, Backness.Central, 0);
+    phoneme_builder_vowel(b, "ɔɪ", Height.OpenMid, Backness.Back, 1);
     _c_phoneme_english = phoneme_builder_build(b);
     return _c_phoneme_english;
 }

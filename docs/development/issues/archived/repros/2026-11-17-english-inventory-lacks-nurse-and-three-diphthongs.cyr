@@ -3,7 +3,7 @@
 # CHOICE ɔɪ, though it has FACE eɪ and GOAT oʊ. registry_phonemes("en") returns the same
 # inventory. Prints each check and exits 1 while any of the four is missing.
 #
-#   cyrius build docs/development/issues/repros/2026-11-17-english-inventory-lacks-nurse-and-three-diphthongs.cyr /tmp/r && /tmp/r; echo "exit=$?"
+#   cyrius build docs/development/issues/archived/repros/2026-11-17-english-inventory-lacks-nurse-and-three-diphthongs.cyr /tmp/r && /tmp/r; echo "exit=$?"
 
 include "dist/varna.cyr"
 

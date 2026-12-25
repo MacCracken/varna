@@ -7,6 +7,114 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-24
+
+Cyrius 6.7.18 → 6.7.24, and the three issues filed against 2.6.0: script code points now
+come from Unicode's own data, English has its NURSE vowel and three missing diphthongs,
+and Japanese and Korean are registered with Han. The third issue's last part, the code
+`"Kana"`, stays open.
+
+### Changed
+
+What a caller of 2.6.0 may see differently. No function changed its parameters or its
+return convention.
+
+- **toolchain: cyrius 6.7.18 → 6.7.24.** Folding any of varna's bundles now needs cyrius
+  **6.7.21** or later, where `vec_with_capacity` came in.
+- **dependencies: bayan 1.11.1 → 1.11.7.** A consumer of `dist/varna-json.cyr` needs bayan
+  **1.11.2** or later. On an older one everything builds, but the readers accept raw control
+  bytes and invalid UTF-8 in strings (see *Removed*).
+- **script: a code point is in a script when Unicode 18.0.0 says so** (details in *Fixed*).
+  Besides the many that are now in, these assigned ones are out: × and ÷ (Latin), U+0605,
+  U+06DD and U+FEFF (Arabic), U+0953–0954 (Devanagari), U+037E, U+0385, U+0387 and Coptic
+  U+03E2–03EF (Greek) and ฿ (Thai), and so is every unassigned code point.
+  - Shared marks and punctuation count for each script that Script_Extensions gives them:
+    `、` (U+3001) is in Hani, Kana, Hang and Bopo. A program that detects a word's script
+    by counting code points sees that.
+  - `script_unicode_ranges` returns more ranges, 451 over the 21 scripts where there were
+    51, in ascending order.
+- **registry: Japanese is written in `Kana` and `Hani`, Korean in `Hang` and `Hani`**
+  (`registry_info_scripts`). The first is still the primary script. A query for languages
+  written in Han now finds `lzh`, `zh`, `ja` and `ko`.
+- **phoneme: English is 24 consonants and 16 vowels**, not 12. It now cites a source, so
+  its JSON gains a `"sources"` field, and hoosh answers `24C+16V`.
+- **dialect: the British English overlay adds `ɜː` and removes `ɝ`**, so the variety still
+  has the NURSE vowel, without its r. An overlay's added vowel whose symbol ends in ː is
+  now marked `PhonemeFeature.Long` in `dialect_apply`'s result; it was not.
+- **script: `script_languages` lists every registered language written in the script.**
+  Latin gains 23, Han `lzh`, Cyrillic `mn` and Greek `grc`.
+- **JSON** of the records above changes with them. A feature named `"Rhotacized"` is new,
+  and 2.6.0's reader refuses a document that has it, as it does any unknown name.
+
+### Added
+
+- **phoneme: `PhonemeFeature.Rhotacized`**, an r-coloured vowel.
+- **sources: Hillenbrand (2003)**, "American English: Southern Michigan" (JIPA 33(1)),
+  behind the English inventory. 54 works are in the bibliography, and 14 of the 51
+  default inventories cite one.
+- **registry: a language may have more than one script.** `tests/invariants.tcyr` checks
+  the registry's scripts against each script's languages, in both directions.
+- **`scripts/gen-script-ranges.sh`** writes the ranges in `src/script.cyr` from Unicode's
+  `Scripts.txt` and `ScriptExtensions.txt`; `--check` compares without writing.
+
+### Fixed
+
+- **Script ranges covered part of each script, or whole blocks**
+  ([issue](docs/development/issues/archived/2026-11-17-script-ranges-cover-part-of-each-unicode-script.md)).
+  Latin held 450 of Unicode's 1,653 Latin code points and so missed Vietnamese (ở,
+  U+1EDF), while × counted as Latin. Han missed 々, the compatibility ideographs and
+  Extensions C and later, and block-sized ranges held unassigned code points. The ranges
+  are now generated, for every script. The tests hold each script's size and range count
+  to figures counted separately from the same Unicode files.
+- **English lacked /ɝ/, /aɪ/, /aʊ/ and /ɔɪ/**
+  ([issue](docs/development/issues/archived/2026-11-17-english-inventory-lacks-nurse-and-three-diphthongs.md)),
+  so *bird*, *price*, *mouth* and *choice* could not be written in its own inventory.
+  Checked against Hillenbrand (2003, pp. 122–125), who has the same 24 consonants. He
+  writes the rhotic vowel `ɚ`; varna writes it `ɝ`, the letter for the stressed one.
+- **Japanese was registered with kana alone, and Korean with Hangul alone**
+  ([issue](docs/development/issues/2026-11-17-japanese-registry-lists-only-kana.md)), so a
+  word in kanji never suggested Japanese, though the Han script's own record listed both.
+  The issue stays open for its other half: varna's `"Kana"` holds Hiragana and Katakana,
+  where ISO 15924's `Kana` is Katakana only, and recoding it would break callers.
+- **phoneme: `phoneme_builder_with_capacity` ignored its capacity**, because the stdlib had
+  no way to give a vec one. It now makes room for that many phonemes at once. With a negative or
+  impossible one the builder starts empty and grows, as before.
+- **`scripts/version-bump.sh` left the old version in daimon's registration**: its pattern
+  no longer matched `src/daimon.cyr`, and nothing said so. It now matches, and if it ever
+  does not, the script fails before it changes anything.
+- **Documentation**: SECURITY.md named JSON functions and a bote dependency varna does not
+  have, and the architecture overview's language, script and numeral tables predated 2.6.0.
+  The usage guide said the RP overlay removes ɹ, which 2.6.0 ended.
+
+### Removed
+
+- **json: varna's own scan for raw control bytes and invalid UTF-8.** bayan 1.11.2 and later
+  refuses both in its parser, so every document was read twice. On 295,617 texts, valid and
+  not, the parser alone gave the same answer as the scan and the parser together.
+- **features: the shared heap record behind the distinctive-feature readers.** Each read now
+  uses 16 bytes of its own stack.
+
+### Performance
+
+The benchmark suite takes **10.1 s** of processor time where 2.6.0 took **19.8 s** (means of
+4 runs each, taken in turn on one core; 9.7–10.4 s against 19.4–20.2 s). That is the
+toolchain's: 2.6.0's own source built by cyrius 6.7.24 takes 9.9 s. `strlen` and `streq`
+were rewritten in cyrius 6.7.21, and most lookups here compare strings.
+
+Four things cost more than the old source does on the same toolchain, since they now hold or
+do more. Minimum of 9 alternating runs, on a busy machine, so read the ratios and not the
+times:
+
+| Benchmark | 2.6.0's source | 2.7.0 | Why |
+|---|---:|---:|---|
+| `script_contains_codepoint` | 21 ns | 40 ns | Devanagari has 9 ranges, not 2, and `क` was in the first |
+| `dialect_apply_overlay` | 2.69 µs | 4.56 µs | 40 phonemes, not 36, each now checked against a removed one |
+| `json_script_write_deva` | 2.58 µs | 4.31 µs | 9 ranges |
+| `json_script_read_deva` | 13.2 µs | 19.0 µs | 9 ranges |
+
+Latin has the most ranges, 65. Finding `a` in it takes 48 ns where 2.6.0, as released, took
+34 ns, and turning away a Devanagari letter 53 ns where it took 60 ns.
+
 ## [2.6.0] - 2026-11-13
 
 Roadmap 2.6.0, coverage scale: allophone rules for five more languages, phonotactic

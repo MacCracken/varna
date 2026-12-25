@@ -1,6 +1,14 @@
-# The English (General American) inventory has no NURSE vowel and no PRICE, MOUTH or CHOICE diphthong — open
+# The English (General American) inventory has no NURSE vowel and no PRICE, MOUTH or CHOICE diphthong
 
-**Status:** 🟡 **OPEN**. Verified 2026-11-17 against varna 2.6.0 (`1c03ff6`), as folded by shabdakosh
+> **RESOLVED — varna 2.7.0 (2026-12-24).** All four are in `phoneme_english`: `ɝ`, `aɪ`, `aʊ` and `ɔɪ`,
+> so it is 24 consonants and 16 vowels. The inventory was checked against Hillenbrand (2003), "American
+> English: Southern Michigan", JIPA 33(1), 121–126, the IPA Illustration of a General American variety,
+> and links to it. He writes one rhotic vowel, `ɚ`, for stressed and unstressed syllables; varna writes
+> it `ɝ`, the letter for the stressed one, and marks it with the new feature `PhonemeFeature.Rhotacized`.
+> The British English overlay has `ɜː` in its place, from Roach (2004), p. 243. The repro exits 0. See
+> CHANGELOG [2.7.0].
+
+**Status:** ✅ **RESOLVED** in varna 2.7.0 (2026-12-24). Was 🟡 **OPEN**. Verified 2026-11-17 against varna 2.6.0 (`1c03ff6`), as folded by shabdakosh
 (`[deps.varna] tag = "2.6.0"`). The repro exits 1.
 **Placement:** unpinned. It touches the same data as the roadmap's *Re-source the 38 unsourced
 inventories* (English is one of the 38) and *A full RP inventory*.

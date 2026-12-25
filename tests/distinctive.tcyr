@@ -283,11 +283,10 @@ fn main() {
 
     # ---------------------------------------------------------------
     test_group("derivation_does_not_allocate");
-    # The derivation reuses one scratch record rather than allocating per call.
-    # The bump allocator never frees, so a per-call alloc would leak 16 bytes every
-    # read — the defect 2.1.5 swept out of the rest of the tree.
+    # Each read builds its masks on the stack. The bump allocator never frees, so a
+    # per-call alloc would leak 16 bytes every read — the defect 2.1.5 swept out of the
+    # rest of the tree.
     var probe = phoneme_find(en, "p");
-    phoneme_df(probe, DistinctiveFeature.DF_VOICE);
     var before = _heap_used;
     var w = 0;
     while (w < 500) {

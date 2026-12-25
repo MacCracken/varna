@@ -24,8 +24,8 @@ Used by [shabda](https://github.com/MacCracken/shabda) (G2P conversion),
 | `sources` | The bibliography: each inventory's values linked to the works they come from |
 | `allophone` | Context-conditioned realisation rules |
 | `syllable` | Phonotactic profiles and syllable-template validation |
-| `script` | Writing system metadata: alphabet, syllabary, logographic, abjad, abugida. Unicode ranges, directionality |
-| `numerals` | Nine numeral systems, five of them letter-value (gematria): standard, ordinal and reduced lookups across scripts |
+| `script` | Writing system metadata: alphabet, syllabary, logographic, abjad, abugida. Directionality, and the code points of each script, from Unicode 18.0.0 |
+| `numerals` | Ten numeral systems, six of them letter-value (gematria): standard, ordinal and reduced lookups across scripts |
 | `transliteration` | Script-to-Latin tables: Devanagari→IAST, Greek→Beta Code, ALA-LC Russian, Arabic and Hebrew, Zhuyin→Pinyin |
 | `grammar` | Morphological typology (isolating, agglutinative, fusional, polysynthetic), word order, case, eight WALS-style dimensions |
 | `lexicon` | Core vocabulary per language, frequency-ranked word lists |
@@ -43,8 +43,8 @@ is always present.
 | Define | Enables |
 |--------|---------|
 | _(none)_ | Core linguistic data engine |
-| `-D LOGGING` | Structured logging via the `VARNA_LOG` env var (`lib/log.cyr` + `lib/sakshi.cyr`) |
-| `-D MCP` | 5 MCP tool definitions for AI-agent integration (folds `bote-core`) |
+| `-D LOGGING` | Structured logging via the `VARNA_LOG` env var (through `lib/sakshi.cyr`) |
+| `-D MCP` | 5 MCP tool definitions and `mcp_invoke()` for AI-agent integration |
 | `-D DAIMON` | AGNOS agent-framework registration payload |
 | `-D HOOSH` | Structured LLM query types + `answer_from_data()` |
 
@@ -57,12 +57,13 @@ Depend on varna from another Cyrius project by adding it to `cyrius.cyml`:
 ```cyml
 [deps.varna]
 git = "https://github.com/MacCracken/varna"
-tag = "2.6.0"
+tag = "2.7.0"
 modules = ["dist/varna.cyr"]
 ```
 
-`cyrius deps` clones varna at the tag and copies the bundle into `lib/varna.cyr`,
-reading `dist/varna.deps` to pull the stdlib leaves the bundle needs. That sidecar
+The bundles need cyrius 6.7.21 or later. `cyrius deps` clones varna at the tag and
+copies the bundle into `lib/varna.cyr`, reading `dist/varna.deps` to pull the stdlib
+leaves the bundle needs. That sidecar
 names only what `distlib`'s compile-verify proves — `result` and `hashmap` (the
 latter's requires block brings `alloc`, `string`, `vec` and `str`; `result` is for the
 phoneme enums' JSON name codecs) — and the bundle opens with a matching `# Requires`
@@ -74,24 +75,24 @@ your own `[deps] stdlib`; varna's sidecar does not bring it along. varna's optio
 the `-D`-gated AI surfaces, use `modules = ["dist/varna-core.cyr"]` (same sidecar).
 
 For JSON, fold `dist/varna-json.cyr` instead: the same engine plus the serializers. It
-calls bayan, and which bayan is your choice, so declare one yourself. The thin profile
-keeps out the monolith's Unicode tables:
+calls bayan, and which bayan is your choice, so declare one yourself, 1.11.2 or later.
+The thin profile holds JSON alone:
 
 ```cyml
 [deps.varna]
 git = "https://github.com/MacCracken/varna"
-tag = "2.6.0"
+tag = "2.7.0"
 modules = ["dist/varna-json.cyr"]
 
 [deps.bayan]
 git = "https://github.com/MacCracken/bayan.git"
-tag = "1.11.1"
+tag = "1.11.7"
 modules = ["dist/bayan-json.cyr"]
 ```
 
 Or list `"bayan"` in `[deps] stdlib` if you already use the monolith, but never both,
-since that defines 27 JSON symbols twice. With neither, the build refuses and names the
-`bayan_json_*` calls. `dist/varna.cyr` needs no bayan at all.
+since that defines every symbol of the profile twice. With neither, the build refuses and
+names the `bayan_json_*` calls. `dist/varna.cyr` needs no bayan at all.
 
 ```cyrius
 include "lib/varna.cyr"
@@ -126,7 +127,7 @@ varna (this engine)
   │  Cyrius stdlib (resolved by `cyrius deps` into lib/)
   ├── result + tagged — native enum + Result<T,E> error model (VarnaError)
   ├── str / string / slice / vec / hashmap / fmt / io — core data structures + formatting
-  ├── log + sakshi   — structured logging + audit (only under -D LOGGING)
+  ├── sakshi         — structured logging + audit (called only under -D LOGGING)
   │
   └── git deps:
       ├── bayan (dist/bayan-json.cyr) — JSON, for the serde replacement; optional, on
@@ -160,16 +161,16 @@ dhvani — audio engine (mixing, DSP, output)
 Also feeds:
 - **sankhya** — ancient mathematical systems (script-aware numerals, Babylonian/Egyptian)
 - **jnana** — multilingual knowledge access
-- **vansh** (planned) — voice assistant with multilingual TTS/STT
+- **vansh** — voice assistant with multilingual TTS/STT
 - **sahifa** (planned) — OCR language detection, multilingual document processing
 
 ## Development
 
 ```bash
-cyrius deps                          # resolve stdlib + bote into lib/
+cyrius deps                          # resolve the stdlib and bayan into lib/
 cyrius deps --verify                 # check lib/ against cyrius.lock
 cyrius build src/main.cyr build/varna # compile the engine + demo entry
-cyrius distlib --all                 # bundle src/ → dist/varna.cyr + varna-core.cyr
+cyrius distlib --all                 # bundle src/ → dist/varna.cyr, varna-core.cyr, varna-json.cyr
 
 sh scripts/check.sh                  # local gate: deps + fmt + lint + build + tests
 cyrius test tests                    # run tests/*.tcyr (recursive)
@@ -181,7 +182,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full toolchain reference.
 
 ## Benchmarks
 
-Latest numbers in [BENCHMARKS.md](BENCHMARKS.md) (23 benchmarks, every domain). A
+Latest numbers in [BENCHMARKS.md](BENCHMARKS.md) (49 benchmarks, every domain). A
 before/after analysis of the Rust → Cyrius port — with the methodology caveats that
 make a fair comparison — is in
 [docs/benchmarks-rust-vs-cyrius.md](docs/benchmarks-rust-vs-cyrius.md).

@@ -7,7 +7,15 @@
 
 ## Version
 
-**2.6.0** (2026-11-13) — **coverage scale.** Allophone rules for Spanish, Japanese,
+**2.7.0** (2026-12-24) — **cyrius `6.7.18` → `6.7.24`, and two filed issues closed with most
+of a third.** Script code points come from Unicode 18.0.0's own data (451 ranges where
+there were 51 whole or part blocks), so Vietnamese's ở is Latin and × is not. English
+gains the NURSE vowel ɝ and the diphthongs aɪ aʊ ɔɪ, checked against Hillenbrand (2003),
+and its RP overlay ɜː.
+Japanese and Korean are registered with Han too. bayan moves to 1.11.7, which refuses
+raw control bytes and invalid UTF-8 itself, so varna's own scan for them is gone.
+
+Previous: **2.6.0** coverage scale. Allophone rules for Spanish, Japanese,
 Russian, Mandarin and Arabic, and phonotactic profiles for all eleven core languages
 and Sanskrit, each from a cited primary source. Four new transliteration tables
 (ALA-LC Russian, Arabic and Hebrew; Zhuyin → Pinyin) behind an indexed lookup, with
@@ -19,7 +27,7 @@ scripts, and the numerals gain Glagolitic, mispar gadol and variant-glyph aliase
 Thai's and Vietnamese's tone rows, which were Wikipedia's uncited columns credited to
 primary sources, are re-sourced to Teeranon (2007) and Kirby (2011).
 
-Previous: **2.5.4** hygiene and follow-ons: logging through sakshi, test-only `assert`
+**2.5.4** hygiene and follow-ons: logging through sakshi, test-only `assert`
 and `bench`, Thai vowel length, Yoruba nasal vowels, and Portuguese's and Guarani's
 nasal vowels corrected.
 **2.5.3** data accuracy: Glottocodes, Burmese and Lao re-sourced, Somali
@@ -44,35 +52,40 @@ Rust → Cyrius port ([ADR 0001](../adr/0001-port-from-rust-to-cyrius.md)).
 
 | | |
 |---|---|
-| Languages | 51, each with a phoneme inventory, a resolving primary script and a Glottocode (2.5.3, from Glottolog) |
-| Scripts | 21 (Glagolitic and Bopomofo added at 2.6.0) |
+| Languages | 51, each with a phoneme inventory, a resolving primary script and a Glottocode (2.5.3, from Glottolog); Japanese and Korean have a second script, Han (2.7.0) |
+| Scripts | 21, whose code points are Unicode 18.0.0's (2.7.0) |
 | Numeral systems | 10 — six of them letter-value (Hebrew, Arabic, Latin, Cyrillic, Greek, Glagolitic) |
 | Grammar profiles | 11 |
 | Source modules | 23 — 19 core, 4 behind `-D` defines |
-| Tests | 42 files, **4,072 assertions**, 0 failing, plus a fuzz harness (2.5.4 shipped 38 / 3,373) |
+| Tests | 42 files, **4,288 assertions**, 0 failing, plus a fuzz harness (2.6.0 shipped 42 / 4,030) |
 | Benchmarks | 49, covering every domain and every module's JSON |
 | Reference coverage | 471/477 functions (98%) — a floor, not a correctness proof |
 
 ## Toolchain
 
-- **Cyrius pin**: `6.7.18` (in `cyrius.cyml [package].cyrius`)
-- **Lock**: `cyrius deps --verify` clean — 36 verified, 0 failed (sakshi joined at 2.5.4). The lock also
-  records the toolchain (`cyrius 6.7.18`) as its last row, and a `commit` row pinning
-  bayan 1.11.1 (`965298d`). `cyrius deps --locked`
-  (6.7.6+) checks lib/ and the lock against the tags without writing anything.
+- **Cyrius pin**: `6.7.24` (in `cyrius.cyml [package].cyrius`)
+- **Lock**: `cyrius deps --verify` clean — 39 verified, 0 failed. The lock also
+  records the toolchain (`cyrius 6.7.24`) as its last row, and a `commit` row pinning
+  bayan 1.11.7 (`bad6553`). `cyrius deps --locked`
+  (6.7.6+) checks lib/ and the lock against the tags without writing anything. A
+  changed bayan tag leaves the old `commit` row behind: delete `cyrius.lock` and run
+  `cyrius deps` again.
 - **Lock authority is `cyrius deps`**, which walks the include graph. `cyrius lib sync`
   name-matches `[deps].stdlib` instead and resolves a *different* set (at 6.5.x it added
   the unreferenced `hashmap_fast.cyr` and dropped `atomic.cyr`, which `lib/alloc.cyr`
   includes), so locking its output breaks `--verify`. Sequence for a pin bump: edit the
   pin → `rm -rf lib && cyrius deps` (from 6.6.20 this writes the lock itself) →
-  `cyrius deps --verify` → `cyrius distlib && cyrius distlib core`. Read cyrius's
+  `cyrius deps --verify` → `cyrius distlib`, `cyrius distlib core` and
+  `cyrius distlib json`. Read cyrius's
   `docs/development/ecosystem-migration.md` at the new tag first: it lists every
   change that reaches consumer code, newest first.
 - **Benchmarks across a pin bump**: `lib/bench.cyr` changes with the toolchain, and
   `min` is not comparable across 6.6.9 (its "regime 6" stopped subtracting a mean clock
   floor from a minimum). To separate harness from codegen, build `tests/varna.bcyr`
   with the *old* harness under the *new* compiler — see the 2.4.3 CHANGELOG entry.
-  `lib/bench.cyr` is byte-identical between 6.6.20 and 6.7.9.
+  Between 6.7.18 and 6.7.24 its code did not change, only one comment.
+- **Consumers need cyrius 6.7.21 or later** since 2.7.0: `src/phoneme.cyr` calls
+  `vec_with_capacity`, which came with it.
 
 ## Modules
 
@@ -83,14 +96,14 @@ the port and has since been extended past it.
 |---|---|
 | `error` | `VarnaError` codes |
 | `util` | shared UTF-8 codepoint helpers |
-| `sources` | the bibliography (50 works, each checkable by DOI or URL), `source_by_key`, and the link record; inventories, phonotactic profiles, allophone sets, transliteration tables and numeral systems link to it (2.6.0) |
-| `phoneme` | phoneme record + builder, `Airstream`, a 16-bit feature mask (tongue root from 2.5.3), `phoneme_is_breathy` |
+| `sources` | the bibliography (54 works, each checkable by DOI or URL), `source_by_key`, and the link record; inventories, phonotactic profiles, allophone sets, transliteration tables and numeral systems link to it (2.6.0) |
+| `phoneme` | phoneme record + builder, `Airstream`, a feature mask of 17 flags (tongue root from 2.5.3, `Rhotacized` from 2.7.0), `phoneme_is_breathy` |
 | `features` | 25 derived SPE/Hayes distinctive features, tri-state (+/−/unspecified) |
 | `tone` | Chao tone-letter parsing → contour, register, endpoint levels, creak/checked |
 | `inventories` | the 48 extended inventories behind the 51-language corpus, plus Brazilian Portuguese as an alternative |
 | `allophone` | rule sets for English, Spanish, Japanese, Russian, Mandarin and Arabic, each from one JIPA Illustration; `allophone_by_code` |
 | `syllable` | syllable templates + phonotactics: 12 sourced profiles (the 11 core languages and Sanskrit), `phonotactics_by_code` |
-| `script` | 21 writing systems — type, direction, status, Unicode ranges |
+| `script` | 21 writing systems — type, direction, status, languages, and Unicode 18.0.0 code points that `scripts/gen-script-ranges.sh` generates |
 | `numerals` | 10 numeral systems + the gematria layer (standard / ordinal / reduced / mispar gadol), and a variant-glyph alias layer for Church Slavonic |
 | `transliteration` | 6 tables: Devanagari→IAST, Greek→Beta Code, ALA-LC Russian, Arabic and Hebrew, Zhuyin→Pinyin; indexed greedy longest-match, inherent vowel, `translit_by_scheme` |
 | `grammar` | 11 typological profiles, eight WALS-style dimensions each |
@@ -106,7 +119,7 @@ all four. Default `cyrius build` excludes them.
 
 | Define | Module | Holds |
 |---|---|---|
-| `-D DAIMON` | `daimon` | agent registration payload (6 capabilities, 51 languages, 19 scripts), with JSON |
+| `-D DAIMON` | `daimon` | agent registration payload (6 capabilities, 51 languages, 21 scripts), with JSON |
 | `-D HOOSH` | `hoosh` | `LanguageQuery` + `answer_from_data`, with JSON |
 | `-D LOGGING` | `logging` | through sakshi (2.5.4), `VARNA_LOG` overrides the level as in v1.x |
 | `-D MCP` | `mcp` | 5 tools with v1.x's input schemas + `invoke`; payloads from `src/json.cyr`, as v1.x's `to_value` gave them; no bote |
@@ -114,20 +127,20 @@ all four. Default `cyrius build` excludes them.
 ## Dependencies
 
 Declared in `cyrius.cyml [deps].stdlib`: string, fmt, alloc, vec, str, slice, syscalls,
-io, args, assert, hashmap, fnptr, tagged, result, bench.
+io, args, hashmap, fnptr, tagged, result, sakshi. `[test].stdlib` adds assert and
+bench, for tests and benchmarks only.
 
-bayan is a named dep, not a stdlib leaf: `[deps.bayan]` at tag 1.11.1 (what the 6.7.18
+bayan is a named dep, not a stdlib leaf: `[deps.bayan]` at tag 1.11.7 (what the 6.7.24
 pin vendors) with `modules = ["dist/bayan-json.cyr"]`, `optional = true` and
 `[features] default = ["bayan"]`. Features resolve from the root manifest only, so
 varna's own builds get it and consumers do not — shabda and shabdakosh declare the
-bayan monolith themselves, and vendoring both files double-defines 27 JSON symbols.
-`src/json.cyr` calls it, and so `dist/varna-json.cyr` does; `dist/varna.cyr` does not.
+bayan monolith themselves, and vendoring both files defines every
+symbol of the profile twice. `src/json.cyr` calls it, and so `dist/varna-json.cyr` does;
+`dist/varna.cyr` does not. The JSON readers need bayan 1.11.2 or later: an older one
+accepts raw control bytes and invalid UTF-8.
 
-Two are *planned* for `-D` surfaces but not yet wired, so they are absent from
-`cyrius.lock` until a module actually resolves them: `sakshi` (for `-D LOGGING`) and
-`bote` 3.8.14 (for `-D MCP`; its sidecar is `hashmap sys` and the rest arrive through
-their requires blocks; its `log` module's sakshi arrives through bote's own libro dep). (`chrono` *is* in the lock now, but only as a
-transitive include of `lib/hashseed.cyr`.)
+sakshi is wired (`src/logging.cyr`, for `-D LOGGING`, since 2.5.4). bote is not a
+dependency: `-D MCP` works without it, and cyrius.cyml says how a host would add it.
 
 Consumers pull one of three bundles, each with a compile-verified sidecar naming the
 stdlib leaves it needs and a matching `# Requires` include block: `dist/varna.cyr` or
@@ -150,7 +163,7 @@ code nobody calls. `fnptr` and `result` are listed because the modules include t
 pass separately. CI runs the gate plus bench, fuzz and all three distlib bundles;
 `release.yml` bundles `dist/varna.cyr` and `dist/varna-json.cyr`.
 
-Two verification habits are load-bearing here and worth keeping:
+Three verification habits are load-bearing here and worth keeping:
 
 - **Reintroduce the bug.** A test that passes both before and after a fix has not
   tested the fix. Several releases have shipped assertions that pinned the *defect*
@@ -167,18 +180,19 @@ Two verification habits are load-bearing here and worth keeping:
 
 ## Known gaps
 
-The [roadmap](roadmap.md) is organized into releases (reorganized at 2.5.1). In brief:
+The [roadmap](roadmap.md) is organized into releases (renumbered at 2.7.0). In brief:
 
-- **Carried over from 2.5.4, not yet assigned to a release:** dropping
-  `_json_text_ok` once bayan refuses raw control bytes (filed in bayan); Osatananda's
-  Lao tone values (source unreachable); re-checking the older source comments against
-  their primary texts.
-- **2.6.0+** is feature work: coverage scale, typology and interchange, linguistic
+- **Not yet assigned to a release:** varna's `"Kana"` is Hiragana and Katakana together,
+  where ISO 15924's is Katakana only
+  ([issue](issues/2026-11-17-japanese-registry-lists-only-kana.md)), and Osatananda's Lao
+  tone values (source unreachable).
+- **2.8.0+** is feature work: coverage scale, typology and interchange, linguistic
   depth.
 
 ## Consumers
 
-Folding varna today, per their manifests in `~/Repos`: **shabda**, **shabdakosh** and
-**sankhya**, all at 2.4.1. **svara** is a named consumer with no `[deps.varna]` yet, and
-**jnana** is not checked out here. Planned: vansh, sahifa. vidya is not a consumer; it
-would only need varna if it gains speech support for the programming-language codex.
+Folding varna today, per their manifests in `~/Repos`: **shabda**, **shabdakosh**,
+**sankhya**, **vansh** and **dhvani**, and **hoosh** as an optional dep, all at 2.6.0.
+**svara** is a named consumer with no `[deps.varna]` yet, and **jnana** and **sahifa** are
+not checked out here. vidya is not a consumer; it would only need varna if it gains speech
+support for the programming-language codex.

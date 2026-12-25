@@ -28,88 +28,15 @@ include "lib/fnptr.cyr"
 
 # --- shared ---------------------------------------------------------
 
-# Length of the valid UTF-8 sequence at `p`, or 0 for none. RFC 3629's table: no overlong
-# forms, no surrogates, nothing past U+10FFFF. `p` is inside NUL-terminated text and NUL
-# is not a continuation byte, so a sequence cut by the end stops there rather than past it.
-fn _json_utf8_len(p) {
-    var b0 = load8(p);
-    if (b0 < 0x80) { return 1; }
-    var need = 0;
-    var lo = 0x80;
-    var hi = 0xBF;
-    if (b0 >= 0xC2 && b0 <= 0xDF) {
-        need = 1;
-    } elif (b0 == 0xE0) {
-        need = 2;
-        lo = 0xA0;
-    } elif (b0 == 0xED) {
-        need = 2;
-        hi = 0x9F;
-    } elif (b0 >= 0xE1 && b0 <= 0xEF) {
-        need = 2;
-    } elif (b0 == 0xF0) {
-        need = 3;
-        lo = 0x90;
-    } elif (b0 == 0xF4) {
-        need = 3;
-        hi = 0x8F;
-    } elif (b0 >= 0xF1 && b0 <= 0xF3) {
-        need = 3;
-    } else {
-        return 0;
-    }
-    var b1 = load8(p + 1);
-    if (b1 < lo || b1 > hi) { return 0; }
-    var i = 2;
-    while (i <= need) {
-        var b = load8(p + i);
-        if (b < 0x80 || b > 0xBF) { return 0; }
-        i = i + 1;
-    }
-    return need + 1;
-}
-
-# 1 when the `n` bytes at `text` are valid UTF-8 with no raw control byte inside a string,
-# which RFC 8259 requires and serde_json::from_str enforces. bayan's parser checks
-# neither, and neither can be checked later: a decoded `\n` and a raw newline are the
-# same byte by then, and invalid UTF-8 kept in a record would be written back out as a
-# document a strict reader refuses.
-fn _json_text_ok(text, n) {
-    var in_str = 0;
-    var i = 0;
-    while (i < n) {
-        var c = load8(text + i);
-        if (c >= 0x80) {
-            var w = _json_utf8_len(text + i);
-            if (w == 0) { return 0; }
-            i = i + w;
-        } elif (in_str == 0) {
-            # 34 is a quote.
-            if (c == 34) { in_str = 1; }
-            i = i + 1;
-        } elif (c == 34) {
-            in_str = 0;
-            i = i + 1;
-        } elif (c == 92) {
-            # A backslash hides the next byte. If that byte makes a bad escape, the
-            # parser refuses it.
-            i = i + 2;
-        } elif (c < 0x20) {
-            return 0;
-        } else {
-            i = i + 1;
-        }
-    }
-    return 1;
-}
-
 # Parse NUL-terminated JSON text into bayan's value tree, or 0. Every reader comes
 # through here, so `text` may be null: the is_obj test on 0 then refuses it.
+#
+# bayan refuses what serde_json::from_str refuses in a string: a raw control byte and
+# invalid UTF-8. It has done so since 1.11.2, and until varna 2.7.0 a scan here did it
+# first. On an older bayan the readers accept both, so 1.11.2 is the least they need.
 fn _json_parse(text) {
     if (text == 0) { return 0; }
-    var n = strlen(text);
-    if (_json_text_ok(text, n) == 0) { return 0; }
-    return bayan_json_v_parse_buf(text, n);
+    return bayan_json_v_parse_buf(text, strlen(text));
 }
 
 # Longest enum variant name a reader accepts. The longest in the corpus is

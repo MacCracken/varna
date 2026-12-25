@@ -14,7 +14,7 @@ Depend on varna from another Cyrius project via `cyrius.cyml`:
 ```cyml
 [deps.varna]
 git = "https://github.com/MacCracken/varna"
-tag = "2.6.0"
+tag = "2.7.0"
 modules = ["dist/varna.cyr"]
 ```
 
@@ -29,7 +29,7 @@ Optional surfaces compile in only when their `-D` define is passed to `cyrius bu
 | Define | Enables |
 |--------|---------|
 | _(none)_ | Core data types |
-| `-D LOGGING` | `VARNA_LOG` logging init (`log` + `sakshi`) |
+| `-D LOGGING` | `VARNA_LOG` logging init, through `sakshi` |
 | `-D MCP` | MCP tool definitions and `mcp_invoke()` for AI-agent integration |
 | `-D DAIMON` | AGNOS agent-framework registration |
 | `-D HOOSH` | Structured LLM query types and `hoosh_answer_from_data()` |
@@ -137,8 +137,8 @@ assert(phoneme_consonant_count(inv) == 2);
 assert(phoneme_vowel_count(inv) == 2);
 ```
 
-`phoneme_builder_with_capacity(code, name, n)` is available when the approximate phoneme
-count is known.
+`phoneme_builder_with_capacity(code, name, n)` makes room for `n` phonemes at once, when
+the approximate count is known. It is a hint: an inventory may outgrow it.
 
 ---
 
@@ -163,6 +163,25 @@ Registered codes (`script_all_codes()`, 21): `"Latn"`, `"Arab"`, `"Deva"`, `"Han
 `"Geor"`, `"Mymr"`, `"Khmr"`, `"Laoo"`, `"Glag"`, `"Bopo"`.
 
 `ScriptStatus` variants: `ScriptStatus.Living`, `ScriptStatus.Limited`, `ScriptStatus.Historical`.
+
+The code points are Unicode 18.0.0's. A script holds the ones whose Script property is that
+script and the ones whose Script_Extensions lists it, so a shared mark is in several:
+
+```cyrius
+var latn = script_by_code("Latn");
+assert(script_contains_codepoint(latn, 0x1EDF));       # ở, Vietnamese
+assert(!script_contains_codepoint(latn, 0x00D7));      # × is Common: in no script
+assert(script_contains_codepoint(latn, 0x0301));       # the combining acute, also in
+assert(script_contains_codepoint(script_by_code("Grek"), 0x0301));   # Greek and Cyrillic
+```
+
+Punctuation can be shared too: `、` (U+3001) is in Hani, Kana, Hang and Bopo. A program that
+detects a word's script by counting code points should count letters, or expect that. varna's
+`"Kana"` is Hiragana and Katakana together, unlike ISO 15924's.
+
+`registry_info_scripts(registry_info("ja"))` gives the scripts a language is written in, the
+primary one first: Japanese is `Kana` and `Hani`, Korean `Hang` and `Hani`, and every other
+language in the corpus has one.
 
 ---
 
@@ -253,8 +272,8 @@ var tbl = script_alphabet_values("Latn", NumericSystem.NUM_STANDARD);
 assert(vec_len(tbl) == 26);
 ```
 
-Five scripts carry letter values — `gematria_all_scripts()` lists them: `Hebr`,
-`Arab`, `Latn`, `Cyrl`, `Grek`. An unmapped character returns `(0 - 1)`, and
+Six scripts carry letter values — `gematria_all_scripts()` lists them: `Hebr`,
+`Arab`, `Latn`, `Cyrl`, `Grek`, `Glag`. An unmapped character returns `(0 - 1)`, and
 `string_value_in` propagates that for the whole string rather than silently
 skipping it, so unnormalised input fails loudly.
 
@@ -270,8 +289,8 @@ Three things to know before wiring this to a cipher:
   folds to its base letter's position. `numerals_mapping_role()` tells them apart.
 
 The tables encode one recension each — Arabic is Mashriqi, Cyrillic is the
-standardised post-1300 Church Slavonic — and variant glyphs are deliberately
-excluded. See the roadmap's `2.4.x` tier for the alias layer that will handle them.
+standardised post-1300 Church Slavonic — and hold no variant glyphs. Since 2.6.0 a lookup
+reads Church Slavonic's ѵ, ѿ and ҁ as the letters they stand for.
 
 ---
 
@@ -395,7 +414,8 @@ Forbidden list is what it explicitly excludes. Each profile's comment in
 var rp = dialect_british_english();
 # dialect_parent(rp) == "en"
 assert(dialect_adds(rp, "ɒ"));    # LOT vowel, absent in General American
-assert(dialect_removes(rp, "ɹ")); # non-rhotic: no post-vocalic /r/
+assert(dialect_adds(rp, "ɜː"));   # NURSE, where General American has the rhotic ɝ
+assert(dialect_removes(rp, "ɝ"));
 
 # Apply overlay to the General American inventory
 var ga = phoneme_english();
@@ -403,13 +423,14 @@ var rp_inv = dialect_apply(rp, ga);
 
 # phoneme_language_code(rp_inv) == "en-GB"
 assert(phoneme_has(rp_inv, "ɒ"));
-assert(!phoneme_has(rp_inv, "ɹ"));
+assert(!phoneme_has(rp_inv, "ɝ"));
+assert(phoneme_has(rp_inv, "ɹ")); # "red": non-rhotic is about where /r/ occurs
 ```
 
 `VarietyKind` variants: `VarietyKind.Regional`, `VarietyKind.NationalStandard`,
-`VarietyKind.Sociolect`, `VarietyKind.Creole`. (The v1.x `Historical` variant is
-omitted — its name collides with `ScriptStatus.Historical` in Cyrius's flat enum
-namespace.)
+`VarietyKind.Sociolect`, `VarietyKind.Creole`, `VarietyKind.HistoricalVariety`. (The last
+is v1.x's `Historical`, whose name `ScriptStatus.Historical` takes in Cyrius's flat enum
+namespace. JSON keeps v1.x's name.)
 
 ---
 
@@ -481,8 +502,9 @@ A document from v1.x decodes, since a field varna gained later is optional on re
 
 Readers are as strict as serde's defaults. A missing field, a wrong JSON type, an unknown
 name, a duplicate key, invalid UTF-8 or a raw control byte in a string refuses the whole
-document, and unknown extra keys are ignored. Two things serde would hold and varna cannot
-are also refused: a string containing U+0000, and a `confidence` outside 0.0–1.0.
+document (the last two need bayan 1.11.2 or later), and unknown extra keys are ignored.
+Two things serde would hold and varna cannot are also refused: a string containing
+U+0000, and a `confidence` outside 0.0–1.0.
 
 v1.x's two parametrized environments carry a class, which is a label matched by equality:
 
@@ -553,7 +575,7 @@ var reg = daimon_registration();
 
 # daimon_name(reg), daimon_version(reg)
 # daimon_supported_languages(reg) -> 51
-# daimon_supported_scripts(reg)   -> 19
+# daimon_supported_scripts(reg)   -> 21
 # daimon_capabilities(reg)        -> 6
 # capabilities: phoneme_lookup, script_lookup, grammar_profile,
 #               transliterate, language_compare, numeral_value
@@ -575,13 +597,13 @@ var resp = hoosh_answer_from_data(q);            # sentinel 0 when not data-reso
 if resp != 0 {
     assert(hoosh_response_source(resp) == ResponseSource.VarnaData);
     # hoosh_response_confidence(resp) == 1.0
-    # hoosh_response_content(resp) -> "/θ/ is present in English (24C + 12V inventory)"
+    # hoosh_response_content(resp) -> "/θ/ is present in English (24C + 16V inventory)"
 }
 
 # Data-resolvable: phonology comparison
 var q2 = hoosh_compare("en", "ja", ComparisonAspect.Phonology);
 var r2 = hoosh_answer_from_data(q2);
-# hoosh_response_content(r2) -> "English has 24C+12V, Japanese has ..."
+# hoosh_response_content(r2) -> "English has 24C+16V, Japanese has 16C+5V"
 
 # Requires LLM inference — answer_from_data returns the sentinel 0
 var q3 = hoosh_identify("bonjour le monde");

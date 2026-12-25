@@ -73,15 +73,15 @@ fn main() {
     # Caching must not have changed what the constructors produce.
     var en = phoneme_english();
     assert_eq(phoneme_consonant_count(en), 24, "English still has 24 consonants");
-    assert_eq(phoneme_vowel_count(en), 12, "English still has 12 vowels");
+    assert_eq(phoneme_vowel_count(en), 16, "English still has 16 vowels");
     assert_eq(phoneme_has(en, "θ"), 1, "English still has /θ/");
     assert(streq(phoneme_language_code(en), "en"), "English still reports its code");
     assert_eq(vec_len(registry_all_codes()), 51, "still 51 registered languages");
     assert_eq(vec_len(lexicon_entries(swadesh_by_code("es"))), 25, "Swadesh list still has 25 entries");
     # Reading twice must not accumulate: a constructor that rebuilt would grow the
     # phoneme vec if the cache were populated after a partial build.
-    assert_eq(vec_len(phoneme_list(phoneme_english())), 36, "inventory length is stable on re-read");
-    assert_eq(vec_len(phoneme_list(phoneme_english())), 36, "inventory length is stable on third read");
+    assert_eq(vec_len(phoneme_list(phoneme_english())), 40, "inventory length is stable on re-read");
+    assert_eq(vec_len(phoneme_list(phoneme_english())), 40, "inventory length is stable on third read");
 
     # ---------------------------------------------------------------
     test_group("phoneme_clone");

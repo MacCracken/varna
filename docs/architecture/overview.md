@@ -20,7 +20,7 @@ varna/
 │   ├── syllable.cyr       — syllable structure, phonotactic constraints
 │   ├── script.cyr         — writing system metadata, scripts, by_code() lookup
 │   ├── transliteration.cyr — transliteration tables between scripts
-│   ├── numerals.cyr       — numeral mappings + gematria (9 systems, 5 with letter values)
+│   ├── numerals.cyr       — numeral mappings + gematria (10 systems, 6 with letter values)
 │   ├── grammar.cyr        — grammar profiles, morphology, word order, case systems
 │   ├── lexicon.cyr        — vocabulary types, LexEntry, Lexicon, PartOfSpeech
 │   ├── swadesh.cyr        — Swadesh-25 lists per language
@@ -28,7 +28,7 @@ varna/
 │   ├── dialect.cyr        — language-variety overlays (regional dialects, national standards)
 │   ├── registry.cyr       — central ISO 639 lookup across all domains
 │   ├── json.cyr           — JSON in the v1.x serde format (ADR 0003; dist/varna-json.cyr only)
-│   ├── logging.cyr        — VARNA_LOG env init (log + sakshi)        [-D LOGGING]
+│   ├── logging.cyr        — VARNA_LOG env init (sakshi)              [-D LOGGING]
 │   ├── mcp.cyr            — 5 MCP tools, payloads from json.cyr      [-D MCP]
 │   ├── daimon.cyr         — agent registration payload               [-D DAIMON]
 │   └── hoosh.cyr          — LLM query interface                      [-D HOOSH]
@@ -37,10 +37,13 @@ varna/
 │   ├── varna.cyr          — full data engine, single file
 │   ├── varna.deps         — stdlib leaves varna.cyr needs (result, hashmap; read by cyrius deps)
 │   ├── varna-core.cyr     — [lib.core] profile (same modules today, see note)
-│   └── varna-core.deps    — the same two leaves
+│   ├── varna-core.deps    — the same two leaves
+│   ├── varna-json.cyr     — [lib.json]: the engine plus json.cyr; calls bayan
+│   └── varna-json.deps    — result, fnptr, hashmap (not bayan: the consumer declares it)
 └── tests/
-    ├── *.tcyr             — cross-module integration tests (cyrius test tests)
-    └── *.bcyr             — cyrius bench harness (lib/bench.cyr)
+    ├── *.tcyr             — tests, per module and across modules (cyrius test tests)
+    ├── *.bcyr             — cyrius bench harness (lib/bench.cyr)
+    └── *.fcyr             — fuzz harness for the JSON readers (cyrius fuzz)
 ```
 
 ## Data Flow
@@ -68,19 +71,19 @@ Language selection (ISO 639 code)
 
 | Code | Language          | Consonants | Vowels | Script      |
 |------|-------------------|------------|--------|-------------|
-| en   | English           | 24         | 12     | Latin       |
+| en   | English           | 24         | 16     | Latin       |
 | sa   | Sanskrit          | 36         | 14     | Devanagari  |
 | el   | Greek             | 20         | 5      | Greek       |
-| ar   | Arabic            | 28         | 6      | Arabic      |
+| ar   | Arabic            | 29         | 6      | Arabic      |
 | hi   | Hindi             | 34         | 10     | Devanagari  |
-| zh   | Mandarin Chinese  | 21         | 7      | CJK         |
-| ja   | Japanese          | 20         | 5      | Kana        |
-| es   | Spanish           | 23         | 5      | Latin       |
+| zh   | Mandarin Chinese  | 24         | 22     | CJK         |
+| ja   | Japanese          | 16         | 5      | Kana, CJK   |
+| es   | Spanish           | 21         | 5      | Latin       |
 | fr   | French            | 21         | 16     | Latin       |
 | de   | German            | 23         | 16     | Latin       |
 | ru   | Russian           | 36         | 6      | Cyrillic    |
-| ko   | Korean            | 19         | 7      | Hangul      |
-| pt   | Portuguese        | 23         | 14     | Latin       |
+| ko   | Korean            | 19         | 7      | Hangul, CJK |
+| pt   | Portuguese        | 19         | 28     | Latin       |
 | la   | Latin             | 18         | 10     | Latin       |
 | grc  | Koine Greek       | 17         | 5      | Greek       |
 | lzh  | Literary Chinese  | 27         | 12     | CJK         |
@@ -88,8 +91,8 @@ Language selection (ISO 639 code)
 | tr   | Turkish           | 20         | 8      | Latin       |
 | vi   | Vietnamese        | 22         | 11     | Latin       |
 | fi   | Finnish           | 17         | 16     | Latin       |
-| th   | Thai              | 21         | 9      | Thai        |
-| yo   | Yoruba            | 18         | 7      | Latin       |
+| th   | Thai              | 21         | 21     | Thai        |
+| yo   | Yoruba            | 18         | 10     | Latin       |
 | zu   | Zulu              | 42         | 5      | Latin       |
 | tl   | Tagalog           | 18         | 5      | Latin       |
 | haw  | Hawaiian          | 8          | 10     | Latin       |
@@ -97,7 +100,9 @@ Language selection (ISO 639 code)
 | yua  | Yucatec Maya      | 21         | 10     | Latin       |
 
 51 languages are registered in total (the table above lists the core set; see
-`registry.cyr` and `inventories.cyr` for the full roster).
+`registry.cyr` and `inventories.cyr` for the full roster). A language's first script is
+its primary one. Each script lists the languages written in it back, and
+`tests/invariants.tcyr` holds the two lists together.
 
 ## Registered Scripts
 
@@ -113,6 +118,23 @@ Language selection (ISO 639 code)
 | Grek | Greek                 | Alphabet    | LTR       | Living     |
 | Xsux | Cuneiform             | Logographic | LTR       | Historical |
 | Egyp | Egyptian Hieroglyphs  | Logographic | RTL       | Historical |
+| Thai | Thai                  | Abugida     | LTR       | Living     |
+| Beng | Bengali (Bangla)      | Abugida     | LTR       | Living     |
+| Taml | Tamil                 | Abugida     | LTR       | Living     |
+| Ethi | Ethiopic (Ge'ez)      | Abugida     | LTR       | Living     |
+| Hebr | Hebrew                | Abjad       | RTL       | Living     |
+| Geor | Georgian              | Alphabet    | LTR       | Living     |
+| Mymr | Myanmar (Burmese)     | Abugida     | LTR       | Living     |
+| Khmr | Khmer                 | Abugida     | LTR       | Living     |
+| Laoo | Lao                   | Abugida     | LTR       | Living     |
+| Glag | Glagolitic            | Alphabet    | LTR       | Historical |
+| Bopo | Bopomofo              | Mixed       | LTR       | Living     |
+
+A script's code points are Unicode 18.0.0's: those whose Script property is the script,
+and those whose Script_Extensions lists it. `scripts/gen-script-ranges.sh` writes them into
+`script.cyr` from the Unicode Character Database, so a new Unicode version is one run.
+"Kana" holds Hiragana and Katakana, where ISO 15924's `Kana` is Katakana only
+([open issue](../development/issues/2026-11-17-japanese-registry-lists-only-kana.md)).
 
 ## Numeral Systems
 
@@ -123,12 +145,13 @@ Language selection (ISO 639 code)
 | Latn   | Latin Simple Gematria                           | Alphabetic | yes           |
 | Cyrl   | Church Slavonic Numerals (standardised recension) | Alphabetic | yes         |
 | Grek   | Greek Isopsephy                                 | Alphabetic | yes           |
+| Glag   | Glagolitic Numerals                             | Alphabetic | yes           |
 | Deva   | Devanagari Digits                               | Decimal    | —             |
 | Hani   | Chinese Rod Numerals                            | Decimal    | —             |
 | Xsux   | Babylonian Sexagesimal                          | Other      | —             |
 | Egyp   | Egyptian Hieroglyphic Numerals                  | Other      | —             |
 
-The five alphabetic systems are what `gematria_all_scripts()` returns, and they
+The six alphabetic systems are what `gematria_all_scripts()` returns, and they
 are reachable through the unified `char_value(script, system, ch)` lookup with
 `NUM_STANDARD` / `NUM_ORDINAL` / `NUM_REDUCED`. The decimal and "other" systems
 are digit and notation tables, queried through `numerals_value_of` directly.
@@ -144,7 +167,7 @@ varna (this engine)
   ├── bayan (dist/bayan-json.cyr) — JSON, called by json.cyr            (git dep, optional,
   │                                   on by default; never resolved for consumers)
   └── optional (define-gated):
-      ├── log + sakshi               — structured logging + audit         (-D LOGGING)
+      ├── sakshi                     — structured logging + audit         (-D LOGGING)
       └── bote (dist/bote-core.cyr)  — MCP / JSON-RPC core (recipe only, not wired)
 ```
 
@@ -154,23 +177,24 @@ The v1.x crate's external dependencies all resolve to Cyrius stdlib or builtins:
 |-----------------|-------------------|------|
 | `serde` + `serde_json` | `src/json.cyr` on bayan's `dist/bayan-json.cyr` profile ([ADR 0003](../adr/0003-json-wire-format-matches-v1x-serde.md)) | git dep |
 | `thiserror` | native `enum` + `Result<T,E>` (`lib/result.cyr`, `lib/tagged.cyr`) | builtin |
-| `tracing` | `lib/log.cyr` (level filtering) | stdlib |
-| `tracing-subscriber` | `lib/sakshi.cyr` (output routing; env-filter wired by hand) | stdlib |
+| `tracing` | `lib/sakshi.cyr` | stdlib |
+| `tracing-subscriber` | `lib/sakshi.cyr` (env-filter wired by hand) | stdlib |
 | `criterion` | `cyrius bench` + `lib/bench.cyr` | toolchain |
 
 v1.x derived `Serialize` / `Deserialize` on 44 public types (21 structs, 23 enums) across
 13 modules, and the port carried none of it. 2.5.2 restored it. varna's records are raw
 `load64` / `store64` layouts rather than `struct`s, and a struct derive cannot write an
 enum field by name, so each enum takes `#derive(Serialize)`, and the record writers and
-readers are hand-written around those codecs. A reader's text comes through
-`_json_parse`, which refuses what bayan's parser lets past.
+readers are hand-written around those codecs. Every reader parses with bayan, which has
+to be 1.11.2 or later: from there it refuses raw control bytes and invalid UTF-8, as serde
+does.
 
 ## Build Defines
 
 | Define | Enables |
 |--------|---------|
 | _(none)_ | core data engine (phoneme/script/grammar/lexicon/registry/dialect) |
-| `-D LOGGING` | `log`+`sakshi` init, `VARNA_LOG` env var |
+| `-D LOGGING` | `sakshi` init, `VARNA_LOG` env var |
 | `-D MCP` | 5 MCP tool definitions |
 | `-D DAIMON` | agent registration payload |
 | `-D HOOSH` | LLM query interface |
@@ -186,7 +210,7 @@ varna
   ├─→ svara       — vocal synthesis (phoneme-to-audio)
   ├─→ sankhya     — ancient mathematical systems (script-aware numerals, Babylonian/Egyptian)
   ├─→ jnana       — multilingual knowledge access
-  ├─→ vansh       — voice assistant TTS/STT (planned)
+  ├─→ vansh       — voice assistant TTS/STT
   └─→ sahifa      — OCR language detection, multilingual document processing (planned)
 ```
 
@@ -200,4 +224,4 @@ varna
 - **Static-literal data**: pre-built inventories hold `'static` `str` literals — no per-build heap churn (Cyrius has no `Cow`)
 - **Builder pattern**: an inventory builder for ergonomic construction
 - **Define-gated optionals**: `-D LOGGING`/`MCP`/`DAIMON`/`HOOSH` add zero cost when not passed
-- **Logging throughout**: every lookup emits a `log`/`sakshi` event for audit and debugging (under `-D LOGGING`)
+- **Logging is the caller's**: `-D LOGGING` compiles in `varna_log_init` and `varna_log`, through sakshi; the lookups emit nothing themselves

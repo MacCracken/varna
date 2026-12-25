@@ -230,6 +230,59 @@ fn main() {
     assert_eq(rs_mismatch, 0, "resolved registry script codes resolve correctly");
     assert_eq(rs_unregistered, 0, "every registered language resolves a primary script");
 
+    # registry_and_scripts_agree (2.7.0): a language's scripts are in the registry, and a
+    # script's languages in script.cyr. Until 2.7.0 Han listed Japanese while Japanese did
+    # not list Han, so no question about Han ever answered Japanese.
+    var not_listed_back = 0;
+    var pairs = 0;
+    i = 0;
+    while (i < n) {
+        var own = registry_info_scripts(registry_info(vec_get(codes, i)));
+        j = 0;
+        while (j < vec_len(own)) {
+            var os = script_by_code(vec_get(own, j));
+            pairs = pairs + 1;
+            if (os == 0) { not_listed_back = not_listed_back + 1; }
+            elif (_contains_code(script_languages(os), vec_get(codes, i)) == 0) {
+                var lost: cstring = vec_get(codes, i);
+                println(lost);
+                not_listed_back = not_listed_back + 1;
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    assert_eq(not_listed_back, 0, "every script of a language lists that language");
+    assert_eq(pairs, 53, "51 languages, of which Japanese and Korean have two scripts");
+    var not_in_registry = 0;
+    var twice = 0;
+    i = 0;
+    while (i < sn) {
+        var ls = script_languages(script_by_code(vec_get(scodes, i)));
+        twice = twice + _dup_pairs(ls);
+        j = 0;
+        while (j < vec_len(ls)) {
+            # A script may list a language the corpus does not have, such as Marathi.
+            var li = registry_info(vec_get(ls, j));
+            if (li != 0) {
+                if (_contains_code(registry_info_scripts(li), vec_get(scodes, i)) == 0) {
+                    var extra: cstring = vec_get(ls, j);
+                    println(extra);
+                    not_in_registry = not_in_registry + 1;
+                }
+            }
+            j = j + 1;
+        }
+        i = i + 1;
+    }
+    assert_eq(not_in_registry, 0, "every registered language of a script has that script");
+    assert_eq(twice, 0, "no script lists a language twice");
+    # The first script is the primary one, and did not change.
+    assert(streq(registry_primary_script_code("ja"), "Kana"), "Japanese is Kana first");
+    assert(streq(vec_get(registry_info_scripts(registry_info("ja")), 1), "Hani"), "and Han");
+    assert(streq(registry_primary_script_code("ko"), "Hang"), "Korean is Hangul first");
+    assert(streq(vec_get(registry_info_scripts(registry_info("ko")), 1), "Hani"), "and Han");
+
     # ---------------------------------------------------------------
     test_group("grammar_invariants");
 

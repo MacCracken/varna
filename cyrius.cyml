@@ -5,7 +5,7 @@ description = "Varna — multilingual language engine: phoneme inventories, writ
 license = "GPL-3.0-only"
 repository = "https://github.com/MacCracken/varna"
 language = "cyrius"
-cyrius = "6.7.18"
+cyrius = "6.7.24"
 
 [build]
 entry = "src/main.cyr"
@@ -73,11 +73,13 @@ modules = [
 # A consumer folding this one declares either bayan's thin profile:
 #   [deps.bayan]
 #   git = "https://github.com/MacCracken/bayan.git"
-#   tag = "1.11.1"
+#   tag = "1.11.7"
 #   modules = ["dist/bayan-json.cyr"]
 # or the "bayan" stdlib monolith, as shabda and shabdakosh do, but never both: that
-# defines 27 JSON symbols twice. With neither, the build refuses, naming the bayan_json_*
-# calls. The sidecar lists neither, because which one is the consumer's choice.
+# defines every symbol of the profile twice. With neither, the build refuses, naming the
+# bayan_json_* calls. The sidecar lists neither, because which one is the consumer's
+# choice. bayan 1.11.2 is the oldest that will do: from there its parser refuses raw
+# control bytes and invalid UTF-8, which src/json.cyr leaves to it.
 [lib.json]
 modules = [
     "src/error.cyr",
@@ -153,15 +155,15 @@ stdlib = ["assert", "bench"]
 # --- bayan: the serde / serde_json replacement --------------------
 # bayan ships one profile per format. varna needs JSON only, so it takes
 # the thin `dist/bayan-json.cyr` profile as a named dep, NOT the `bayan`
-# stdlib monolith. At cyrius 6.7.18 the monolith carries math plus ~353 KB
-# of Unicode tables that DCE cannot drop: varna's live (CYRIUS_DCE=1)
-# binary was 414,664 B with it and is 44,408 B with this profile. Never
+# stdlib monolith, which carries math and every other format as well. At
+# cyrius 6.7.24 src/main.cyr builds to 1,025,720 B with the monolith and
+# 765,712 B with this profile; with CYRIUS_DCE=1 both are 25,432 B. Never
 # list "bayan" in [deps].stdlib as well — both files would be vendored
-# and 27 JSON symbols defined twice (last definition wins). The profile
+# and all 271 of its symbols defined twice (last definition wins). The profile
 # omits the short `json_v_*` aliases; call the qualified `bayan_json_v_*`.
 #
-# The tag tracks the bayan the toolchain pin vendors (cyrius 6.7.18 →
-# bayan 1.11.1), the same tag mihi, samay, iam and ai-hwaccel take.
+# The tag tracks the bayan the toolchain pin vendors (cyrius 6.7.24 →
+# bayan 1.11.7).
 #
 # Optional, on by default: [features] resolve from the ROOT manifest
 # only, so varna's own builds and tests get it and downstream consumers
@@ -175,16 +177,16 @@ default = ["bayan"]
 [deps.bayan]
 optional = true
 git = "https://github.com/MacCracken/bayan.git"
-tag = "1.11.1"
+tag = "1.11.7"
 modules = ["dist/bayan-json.cyr"]
 
 # --- Added with -D MCP (src/mcp.cyr), not before -------------------
 # bote is the AGNOS MCP / JSON-RPC core, consumed as the transport-free
-# `dist/bote-core.cyr` bundle — 15 modules at 3.8.14 (log, error,
+# `dist/bote-core.cyr` bundle — 15 modules at 3.8.14, read then (log, error,
 # protocol, jsonx, regex, format, registry, prompts, resources, events,
 # audit, dispatch, codec, schema, content). `cyrius deps` copies it into
 # lib/bote-core.cyr. The bundle states its own minimum toolchain, cyrius
-# 6.7.13; varna's 6.7.18 pin clears that.
+# 6.7.13; varna's pin clears that.
 #
 # Since cyrius 6.6.18 a sidecar names only the leaves distlib's compile-
 # verify proves, and the bundle opens with a matching `# Requires` include
@@ -204,8 +206,8 @@ modules = ["dist/bayan-json.cyr"]
 #
 # Kept commented on purpose: src/mcp.cyr builds its JSON with src/json.cyr
 # and links nothing from bote, so the recipe is documentation of how to
-# wire it, not an active dependency. bote 3.8.14 is bote's latest release and
-# pins Cyrius 6.7.18, the same pin as varna 2.5.2.
+# wire it, not an active dependency. Take bote's newest tag when wiring it, and
+# re-read its sidecar: what is said above was checked at 3.8.14.
 #
 # NOTE: the v1.x `daimon` and `hoosh` Cargo features did NOT link those
 # crates — they only flipped on serde_json. Their Cyrius equivalents are

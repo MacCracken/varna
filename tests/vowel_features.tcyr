@@ -129,6 +129,12 @@ fn main() {
     assert_eq(_count_kind(sa, PhonemeFeature.Syllabic, PhonemeKind.Vowel), 4, "Sanskrit has 4 syllabic vowels");
 
     # ---------------------------------------------------------------
+    test_group("rhotacized");
+    assert_eq(PhonemeFeature.Rhotacized, 65536, "Rhotacized is bit 16");
+    _vfeats(en, "ɝ", PhonemeFeature.Rhotacized, "English /ɝ/ is r-coloured, and marked nothing else");
+    assert_eq(_count_kind(en, PhonemeFeature.Rhotacized, PhonemeKind.Vowel), 1, "English's only rhotic vowel");
+
+    # ---------------------------------------------------------------
     test_group("extra_short");
     _vfeats(phoneme_vietnamese(), "ɤ̆", PhonemeFeature.ExtraShort, "Vietnamese /ɤ̆/ is extra-short");
 
@@ -271,6 +277,12 @@ fn main() {
                     mismatched = mismatched + 1;
                 }
                 if (_has_sub(ipa, "̆") != phoneme_has_feature(p, PhonemeFeature.ExtraShort)) {
+                    mismatched = mismatched + 1;
+                }
+                # ɚ and ɝ are letters with the hook ˞ built in.
+                var hook = 0;
+                if (_has_sub(ipa, "ɝ") == 1 || _has_sub(ipa, "ɚ") == 1 || _has_sub(ipa, "˞") == 1) { hook = 1; }
+                if (hook != phoneme_has_feature(p, PhonemeFeature.Rhotacized)) {
                     mismatched = mismatched + 1;
                 }
             }

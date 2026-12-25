@@ -6,13 +6,38 @@ include "src/tone.cyr"
 include "src/sources.cyr"
 include "src/phoneme.cyr"
 
+# `ipa` is a vowel of `inv` with this height, backness and rounding.
+fn _vowel(inv, ipa, height, backness, rounded) {
+    var p = phoneme_find(inv, ipa);
+    assert(p != 0, ipa);
+    if (p == 0) { return 0; }
+    assert_eq(phoneme_kind(p), PhonemeKind.Vowel, ipa);
+    assert_eq(phoneme_height(p), height, ipa);
+    assert_eq(phoneme_backness(p), backness, ipa);
+    assert_eq(phoneme_rounded(p), rounded, ipa);
+    return 0;
+}
+
+# How many phonemes an inventory's vec has room for before it must grow (vec.cyr: [16]).
+fn _room(inv) { return load64(phoneme_list(inv) + 16); }
+
+# Add n one-letter consonants to an inventory.
+fn _fill(inv, n) {
+    var i = 0;
+    while (i < n) {
+        phoneme_builder_consonant(inv, "t", Manner.Plosive, Place.Alveolar, 0);
+        i = i + 1;
+    }
+    return inv;
+}
+
 fn main() {
     alloc_init();
 
     test_group("english");
     var en = phoneme_english();
     assert_eq(phoneme_consonant_count(en), 24, "english 24 consonants");
-    assert_eq(phoneme_vowel_count(en), 12, "english 12 vowels");
+    assert_eq(phoneme_vowel_count(en), 16, "english 16 vowels");
     assert(phoneme_has(en, "θ"), "english has θ");
     assert(phoneme_has(en, "ð"), "english has ð");
     assert_eq(phoneme_stress(en), StressPattern.Free, "english stress free");
@@ -29,6 +54,30 @@ fn main() {
     var w = phoneme_find(en, "w");
     assert(w != 0, "find w");
     assert_eq(phoneme_place(w), Place.LabialVelar, "w is labial-velar");
+
+    test_group("english_vowels");
+    # Hillenbrand (2003), p. 122: his thirteen vowels, three diphthongs apart from e and
+    # o, in varna's spelling. The three and the rhotic vowel were missing through 2.6.0.
+    _vowel(en, "iː", Height.Close, Backness.Front, 0);
+    _vowel(en, "ɪ", Height.NearClose, Backness.Front, 0);
+    _vowel(en, "eɪ", Height.CloseMid, Backness.Front, 0);
+    _vowel(en, "ɛ", Height.OpenMid, Backness.Front, 0);
+    _vowel(en, "æ", Height.NearOpen, Backness.Front, 0);
+    _vowel(en, "ɑː", Height.Open, Backness.Back, 0);
+    _vowel(en, "ɔː", Height.OpenMid, Backness.Back, 1);
+    _vowel(en, "oʊ", Height.CloseMid, Backness.Back, 1);
+    _vowel(en, "ʊ", Height.NearClose, Backness.Back, 1);
+    _vowel(en, "uː", Height.Close, Backness.Back, 1);
+    _vowel(en, "ʌ", Height.OpenMid, Backness.Central, 0);
+    _vowel(en, "ə", Height.Mid, Backness.Central, 0);
+    _vowel(en, "ɝ", Height.OpenMid, Backness.Central, 0);
+    _vowel(en, "aɪ", Height.Open, Backness.Central, 0);
+    _vowel(en, "aʊ", Height.Open, Backness.Central, 0);
+    _vowel(en, "ɔɪ", Height.OpenMid, Backness.Back, 1);
+    # ɝ and ʌ have one height and one backness: only the feature tells them apart.
+    assert_eq(phoneme_has_feature(phoneme_find(en, "ɝ"), PhonemeFeature.Rhotacized), 1, "ɝ is r-coloured");
+    assert_eq(phoneme_has_feature(phoneme_find(en, "ʌ"), PhonemeFeature.Rhotacized), 0, "ʌ is not");
+    assert_eq(phoneme_has(en, "ɚ"), 0, "one rhotic vowel, not a second one for unstressed syllables");
 
     test_group("sanskrit");
     var sa = phoneme_sanskrit();
@@ -59,6 +108,18 @@ fn main() {
     assert_eq(phoneme_consonant_count(inv), 1, "builder 1 consonant");
     assert_eq(phoneme_vowel_count(inv), 1, "builder 1 vowel");
     assert_eq(phoneme_stress(inv), StressPattern.Free, "builder default stress free");
+
+    test_group("builder_capacity");
+    # The capacity is room made at once, and a hint: an inventory outgrows it, and a
+    # count no vec can hold still gives a builder.
+    assert_eq(_room(phoneme_builder_with_capacity("xx", "Test", 40)), 40, "room for 40 at once");
+    assert_eq(_room(phoneme_builder_with_capacity("xx", "Test", 5)), 5, "or for 5");
+    var small = _fill(phoneme_builder_with_capacity("xx", "Test", 2), 50);
+    assert_eq(phoneme_consonant_count(small), 50, "50 phonemes past a capacity of 2");
+    assert_eq(phoneme_consonant_count(_fill(phoneme_builder_with_capacity("xx", "Test", 0), 3)), 3, "a capacity of 0");
+    assert_eq(phoneme_consonant_count(_fill(phoneme_builder_with_capacity("xx", "Test", 0 - 1), 3)), 3, "below 0");
+    var huge = phoneme_builder_with_capacity("xx", "Test", 1 << 62);
+    assert_eq(phoneme_consonant_count(_fill(huge, 3)), 3, "and more than a vec can hold");
 
     return assert_summary();
 }

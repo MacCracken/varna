@@ -124,9 +124,20 @@ fn test_mcp_payloads_are_the_records() {
     }
     assert_eq(bad, 0, "varna_grammar returns the whole profile, for all of them");
 
-    # By hand from v1.x's latin(), so this pins the format and not just agreement.
-    var latin = mcp_payload_of("varna_script", "code", "Latn");
-    assert(streq(latin, "{\"code\":\"Latn\",\"name\":\"Latin\",\"script_type\":\"Alphabet\",\"direction\":\"LeftToRight\",\"status\":\"Living\",\"attestation\":null,\"unicode_ranges\":[[65,90],[97,122],[192,255],[256,591]],\"languages\":[\"en\",\"fr\",\"es\",\"de\",\"pt\",\"it\"]}"), "script_type is a name again");  #skip-lint
+    # By hand, from v1.x's Egyptian script and the two Egyptian_Hieroglyphs ranges in
+    # Unicode's Scripts.txt, so this pins the format and not just agreement.
+    var egyp = mcp_payload_of("varna_script", "code", "Egyp");
+    assert(streq(egyp, "{\"code\":\"Egyp\",\"name\":\"Egyptian Hieroglyphs\",\"script_type\":\"Logographic\",\"direction\":\"RightToLeft\",\"status\":\"Historical\",\"attestation\":\"3200 BCE – 400 CE\",\"unicode_ranges\":[[77824,78933],[78944,82938]],\"languages\":[\"egy\"]}"), "script_type is a name again");  #skip-lint
+    # Every script, whole: Latin's 65 ranges as well as Lao's 11.
+    var scs = script_all_codes();
+    bad = 0;
+    i = 0;
+    while (i < vec_len(scs)) {
+        var whole = _text_of(&script_to_json, script_by_code(vec_get(scs, i)));
+        if (streq(mcp_payload_of("varna_script", "code", vec_get(scs, i)), whole) != 1) { bad = bad + 1; }
+        i = i + 1;
+    }
+    assert_eq(bad, 0, "varna_script returns the whole script, for all of them");
     return 0;
 }
 
@@ -616,7 +627,7 @@ fn test_query_response_json() {
     assert(streq(data, _text_of(&phoneme_to_json, phoneme_find(phoneme_english(), "θ"))), "it is the phoneme");
 
     var t = _text_of(&query_response_to_json, r);
-    assert(streq(t, "{\"query_id\":null,\"source\":\"VarnaData\",\"content\":\"/θ/ is present in English (24C + 12V inventory)\",\"confidence\":1.0,\"structured_data\":{\"ipa\":\"θ\",\"kind\":{\"Consonant\":{\"manner\":\"Fricative\",\"place\":\"Dental\",\"voiced\":false,\"airstream\":\"Pulmonic\",\"features\":[]}}}}"), "response text is serde's shape");  #skip-lint
+    assert(streq(t, "{\"query_id\":null,\"source\":\"VarnaData\",\"content\":\"/θ/ is present in English (24C + 16V inventory)\",\"confidence\":1.0,\"structured_data\":{\"ipa\":\"θ\",\"kind\":{\"Consonant\":{\"manner\":\"Fricative\",\"place\":\"Dental\",\"voiced\":false,\"airstream\":\"Pulmonic\",\"features\":[]}}}}"), "response text is serde's shape");  #skip-lint
     var back = query_response_from_json(t);
     assert(back != 0, "v1.x's serde_roundtrip: it decodes");
     if (back == 0) { return 0; }

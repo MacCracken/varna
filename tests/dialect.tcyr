@@ -16,6 +16,9 @@ fn main() {
     # v1.x removed ɹ; RP's /r/ is a phoneme (Roach 2004, p. 240), so 2.6.0 keeps it.
     assert_eq(dialect_removes(rp, "ɹ"), 0, "keeps ɹ");
     assert_eq(dialect_adds(rp, "xyz"), 0, "no add xyz");
+    # NURSE is ɜː in RP ("cur", Roach 2004, p. 243) and the rhotic ɝ in General American.
+    assert(dialect_adds(rp, "ɜː"), "adds ɜː");
+    assert(dialect_removes(rp, "ɝ"), "drops ɝ");
     assert_eq(vec_len(dialect_overrides(rp)), 1, "1 allophone override");
 
     test_group("apply");
@@ -24,18 +27,59 @@ fn main() {
     assert(streq(phoneme_language_code(rp_inv), "en-GB"), "applied code en-GB");
     assert(phoneme_has(rp_inv, "ɒ"), "applied has ɒ (added)");
     assert_eq(phoneme_has(rp_inv, "ɹ"), 1, "applied keeps ɹ");
+    assert_eq(phoneme_has(rp_inv, "ɝ"), 0, "applied has no rhotic vowel");
+    var nurse = phoneme_find(rp_inv, "ɜː");
+    assert(nurse != 0, "applied has ɜː");
+    if (nurse != 0) {
+        assert_eq(phoneme_height(nurse), Height.Mid, "a mid");
+        assert_eq(phoneme_backness(nurse), Backness.Central, "central vowel");
+        assert_eq(phoneme_features(nurse), PhonemeFeature.Long, "and long, as its ː says");
+    }
+    assert_eq(phoneme_features(phoneme_find(rp_inv, "ɒ")), 0, "ɒ is short");
+    # Roach's closing diphthongs (p. 243) that both varieties have.
+    assert(phoneme_has(rp_inv, "aɪ"), "buy");
+    assert(phoneme_has(rp_inv, "aʊ"), "cow");
+    assert(phoneme_has(rp_inv, "ɔɪ"), "boy");
+    assert_eq(phoneme_vowel_count(rp_inv), 17, "16 vowels, less one, and two more");
     # parent inventory must be left unmodified
     assert(phoneme_has(ga, "ɹ"), "parent still has ɹ");
     assert_eq(phoneme_has(ga, "ɒ"), 0, "parent still lacks ɒ");
+    assert(phoneme_has(ga, "ɝ"), "parent still has ɝ");
+
+    test_group("added_vowel_length");
+    # Long is the mark ː (bytes CB 90) and nothing near it: ɐ ends in 90 too, and ˑ starts
+    # with CB. A one-byte symbol has no room for the mark, whatever byte stands in front of
+    # it in memory: `tail` is the 90 of a ː, read from its second byte.
+    var mark = alloc(8);
+    store64(mark, 0);
+    store8(mark, 0xCB);
+    store8(mark + 1, 0x90);
+    var tail = mark + 1;
+    var made = _variety_new("en-XX", "Test", "en", VarietyKind.Regional);
+    _variety_add_added(made, "ɐ");
+    _variety_add_added(made, "aˑ");
+    _variety_add_added(made, "a");
+    _variety_add_added(made, "aː");
+    _variety_add_added(made, "ː");
+    _variety_add_added(made, tail);
+    var made_inv = dialect_apply(made, ga);
+    assert_eq(phoneme_features(phoneme_find(made_inv, "ɐ")), 0, "ɐ is short");
+    assert_eq(phoneme_features(phoneme_find(made_inv, "aˑ")), 0, "half-long is not Long");
+    assert_eq(phoneme_features(phoneme_find(made_inv, "a")), 0, "a is short");
+    assert_eq(phoneme_features(phoneme_find(made_inv, "aː")), PhonemeFeature.Long, "aː is long");
+    assert_eq(phoneme_features(phoneme_find(made_inv, "ː")), PhonemeFeature.Long, "the mark alone is long");
+    assert_eq(phoneme_features(phoneme_find(made_inv, tail)), 0, "a byte that is not the whole mark is short");
 
     test_group("variety_metadata");
     assert(streq(dialect_code(rp), "en-GB"), "code en-GB");
     assert(streq(dialect_name(rp), "British English (RP)"), "name RP");
     # dialect_adds/removes answer the membership question; the vecs behind them
     # are what dialect_apply walks, so their contents are pinned too.
-    assert_eq(vec_len(dialect_added(rp)), 1, "1 added phoneme");
+    assert_eq(vec_len(dialect_added(rp)), 2, "2 added phonemes");
     assert(streq(vec_get(dialect_added(rp), 0), "ɒ"), "added[0] ɒ");
-    assert_eq(vec_len(dialect_removed(rp)), 0, "no removed phoneme");
+    assert(streq(vec_get(dialect_added(rp), 1), "ɜː"), "added[1] ɜː");
+    assert_eq(vec_len(dialect_removed(rp)), 1, "1 removed phoneme");
+    assert(streq(vec_get(dialect_removed(rp), 0), "ɝ"), "removed[0] ɝ");
     assert_eq(dialect_removes(rp, "ɒ"), 0, "added phoneme is not removed");
 
     test_group("allophone_overrides");
